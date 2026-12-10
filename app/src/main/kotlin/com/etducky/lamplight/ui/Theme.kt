@@ -114,9 +114,10 @@ fun PillButton(
     onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val click = rememberClick(onClick)
     Button(
-        onClick = onClick,
-        modifier = modifier,
+        onClick = click,
+        modifier = modifier.tap(click, onLongClick),
         onLongClick = onLongClick,
         colors = ButtonDefaults.colors(
             containerColor = if (primary) Lamp else Slate,
@@ -136,9 +137,10 @@ fun AppCard(
     onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val click = rememberClick(onClick)
     Card(
-        onClick = onClick,
-        modifier = modifier,
+        onClick = click,
+        modifier = modifier.tap(click, onLongClick),
         onLongClick = onLongClick,
         shape = CardDefaults.shape(CARD_SHAPE),
         colors = CardDefaults.colors(containerColor = Slate, contentColor = Paper),

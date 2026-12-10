@@ -61,6 +61,7 @@ import com.etducky.lamplight.ui.Load
 import com.etducky.lamplight.ui.LoadView
 import com.etducky.lamplight.ui.Message
 import com.etducky.lamplight.ui.Mist
+import com.etducky.lamplight.ui.LocalIsTv
 import com.etducky.lamplight.ui.PillButton
 import com.etducky.lamplight.ui.app
 import com.etducky.lamplight.ui.initialFocus
@@ -175,7 +176,9 @@ private fun Playback(
 
     val position by positionOf(player)
     Box(Modifier.fillMaxSize()) {
-        if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player)))
+        if (controlsShown) {
+            TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player))) { optionsOpen = true }
+        }
         if (intro != null && position in intro) {
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { stage.focus() })
         }
@@ -254,15 +257,19 @@ private fun decoderListener(onDecoder: (String) -> Unit) = object : AnalyticsLis
 
 /** With the controls up, the top of the screen says what is playing and how. */
 @Composable
-private fun TitleOverlay(item: Item, summary: String) {
-    Column(
+private fun TitleOverlay(item: Item, summary: String, onOptions: () -> Unit) {
+    Row(
         modifier = Modifier.fillMaxWidth().background(TOP_SCRIM).padding(horizontal = 48.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Text(item.title, style = MaterialTheme.typography.headlineMedium)
-        if (item.title != item.name) Text(item.name, color = Mist)
-        Text(summary, color = Mist, style = MaterialTheme.typography.bodySmall)
-        Text(OPTIONS_HINT, color = Mist, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title, style = MaterialTheme.typography.headlineMedium)
+            if (item.title != item.name) Text(item.name, color = Mist)
+            Text(summary, color = Mist, style = MaterialTheme.typography.bodySmall)
+            if (LocalIsTv.current) Text(OPTIONS_HINT, color = Mist, style = MaterialTheme.typography.bodySmall)
+        }
+        // A remote opens the options with Menu or Up. A touch screen has neither, so it gets a button.
+        if (!LocalIsTv.current) PillButton(onClick = onOptions) { Text("Options") }
     }
 }
 

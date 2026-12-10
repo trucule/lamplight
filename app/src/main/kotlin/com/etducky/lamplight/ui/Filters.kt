@@ -65,7 +65,8 @@ fun FilterBar(
 
 @Composable
 fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick) { Text(label) }
+    val click = rememberClick(onClick)
+    FilterChip(selected = selected, onClick = click, modifier = Modifier.tap(click)) { Text(label) }
 }
 
 /**
@@ -81,7 +82,10 @@ fun <T> PickerChip(
     onPick: (T?) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    FilterChip(selected = current != null, onClick = { open = true }) { Text("$label: ${current ?: defaultLabel}") }
+    val click = rememberClick { open = true }
+    FilterChip(selected = current != null, onClick = click, modifier = Modifier.tap(click)) {
+        Text("$label: ${current ?: defaultLabel}")
+    }
     if (open) {
         PickerDialog(defaultLabel, options, onDismiss = { open = false }) {
             open = false

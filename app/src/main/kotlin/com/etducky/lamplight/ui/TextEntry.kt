@@ -25,7 +25,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 private val SELECT_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /**
- * Every text box in the app. Moving the remote onto it only highlights it. The on-screen
+ * Every text box in the app. On a touch screen it behaves like any text box. With a remote,
+ * moving onto it only highlights it. The on-screen
  * keyboard opens when Select is pressed, and closes on Done or when focus moves away, so
  * stepping through a form never throws a keyboard in the way.
  */
@@ -37,6 +38,8 @@ fun AppTextField(
     hidden: Boolean = false,
     onChange: (String) -> Unit,
 ) {
+    // A finger taps straight into a box, so only the remote needs the press-Select-to-type step.
+    val byRemote = LocalIsTv.current
     var editing by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(editing) {
@@ -47,7 +50,7 @@ fun AppTextField(
         onValueChange = onChange,
         label = { androidx.compose.material3.Text(label) },
         singleLine = true,
-        readOnly = !editing,
+        readOnly = byRemote && !editing,
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = {
@@ -56,7 +59,7 @@ fun AppTextField(
         }),
         modifier = modifier
             .onFocusChanged { if (!it.isFocused) editing = false }
-            .onPreviewKeyEvent { event -> startsEditing(event, editing) { editing = true } },
+            .onPreviewKeyEvent { event -> byRemote && startsEditing(event, editing) { editing = true } },
     )
 }
 

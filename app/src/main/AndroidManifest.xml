@@ -22,7 +22,12 @@
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="sensorLandscape">
+            <!-- The screens are laid out for landscape. Android 16 would otherwise let large screens turn the app upright. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
