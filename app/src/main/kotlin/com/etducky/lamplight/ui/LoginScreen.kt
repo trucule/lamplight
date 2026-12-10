@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -30,6 +27,7 @@ import kotlinx.coroutines.delay
 
 private const val LINK_POLL_MS = 2_000L
 private const val LINK_POLLS = 150
+private val FIELD = Modifier.width(480.dp)
 
 /**
  * Pick the kind of server, give its address, then sign in the way that server expects:
@@ -51,7 +49,7 @@ fun LoginScreen(onSignedIn: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ServerKind.entries.forEach { option -> ToggleChip(option.label, option == kind) { kind = option } }
         }
-        Field("Server address, for example media.example.com", server) { server = it }
+        AppTextField("Server address, for example media.example.com", server, FIELD) { server = it }
         if (api.usesLinkCode) LinkSignIn(api, server, onSignedIn) else PasswordSignIn(api, server, onSignedIn)
     }
 }
@@ -62,8 +60,8 @@ private fun PasswordSignIn(api: MediaServer, server: String, onSignedIn: () -> U
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    Field("Username", username) { username = it }
-    Field("Password", password, PasswordVisualTransformation()) { password = it }
+    AppTextField("Username", username, FIELD) { username = it }
+    AppTextField("Password", password, FIELD, hidden = true) { password = it }
     PillButton(primary = true, onClick = {
         status = "Signing in…"
         scope.launchSafely(onError = { status = it }) {
@@ -109,21 +107,4 @@ private suspend fun waitForLink(api: MediaServer, server: String, link: LinkCode
         }
     }
     return "That code has expired. Get a new one."
-}
-
-@Composable
-private fun Field(
-    label: String,
-    value: String,
-    transformation: VisualTransformation = VisualTransformation.None,
-    onChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { androidx.compose.material3.Text(label) },
-        singleLine = true,
-        visualTransformation = transformation,
-        modifier = Modifier.width(480.dp),
-    )
 }

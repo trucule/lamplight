@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -29,9 +27,12 @@ import androidx.tv.material3.Text
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.RequestState
 import com.etducky.lamplight.data.SeerrClient
+import com.etducky.lamplight.data.SeerrTitle
 import com.etducky.lamplight.data.ServerKind
 import com.etducky.lamplight.data.Shelf
 import com.etducky.lamplight.data.facts
+import com.etducky.lamplight.data.state
+import com.etducky.lamplight.data.state4k
 import com.etducky.lamplight.data.toItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -84,13 +85,7 @@ private fun DiscoverContent(seerr: SeerrClient, open: (String) -> Unit, onDiscon
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = typed,
-                onValueChange = { typed = it },
-                label = { androidx.compose.material3.Text("Search for something to request") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
+            AppTextField("Search for something to request", typed, Modifier.weight(1f)) { typed = it }
             PillButton(onClick = onDisconnect) { Text("Disconnect") }
         }
         if (term.isBlank()) DiscoverShelves(seerr, open) else DiscoverResults(seerr, term, open)
@@ -122,8 +117,15 @@ private fun DiscoverResults(seerr: SeerrClient, term: String, open: (String) -> 
 @Composable
 fun RequestScreen(mediaType: String, tmdbId: Int, open: (String) -> Unit) {
     val seerr = app().seerr
-    val load by rememberLoad(mediaType, tmdbId) { seerr.title(mediaType, tmdbId).toItem() }
-    LoadView(load) { item ->
+    val load by rememberLoad(mediaType, tmdbId) {
+        coroutineScope {
+            val title = async { seerr.title(mediaType, tmdbId) }
+            val settings = async { seerr.settings() }
+            title.await() to settings.await().takes4k(mediaType)
+        }
+    }
+    LoadView(load) { (title, offers4k) ->
+        val item = title.toItem()
         Box(Modifier.fillMaxSize()) {
             Backdrop(item)
             Column(
@@ -133,74 +135,84 @@ fun RequestScreen(mediaType: String, tmdbId: Int, open: (String) -> Unit) {
                 Text(item.name, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(item.facts, color = Mist, style = MaterialTheme.typography.bodyMedium)
                 Text(item.overview.orEmpty(), maxLines = 5, overflow = TextOverflow.Ellipsis)
-                RequestAction(seerr, item, mediaType, tmdbId, open)
+                RequestAction(seerr, item, title, offers4k, open)
             }
         }
     }
 }
 
 @Composable
-private fun RequestAction(seerr: SeerrClient, item: Item, mediaType: String, tmdbId: Int, open: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var state by remember(item.id) { mutableStateOf(item.request?.state ?: RequestState.NOT_REQUESTED) }
-    var problem by remember { mutableStateOf("") }
+private fun RequestAction(seerr: SeerrClient, item: Item, title: SeerrTitle, offers4k: Boolean, open: (String) -> Unit) {
     val libraryId = item.request?.libraryId
-    when {
-        state == RequestState.AVAILABLE && libraryId != null ->
+    var problem by remember { mutableStateOf("") }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (title.state() == RequestState.AVAILABLE && libraryId != null) {
             PillButton(onClick = { open(itemRoute(libraryId)) }, modifier = Modifier.initialFocus(), primary = true) { Text("Watch") }
-        state == RequestState.AVAILABLE -> Text("This is on your server.", color = Mist)
-        state == RequestState.REQUESTED -> Text("Requested. It will show up in your library when it arrives.", color = Mist)
-        else -> PillButton(primary = true, modifier = Modifier.initialFocus(), onClick = {
-            scope.launchSafely(onError = { problem = it }) {
-                seerr.request(mediaType, tmdbId)
-                state = RequestState.REQUESTED
-            }
-        }) { Text("Request") }
+        } else {
+            RequestButton(seerr, title, title.state(), "Request", is4k = false, onProblem = { problem = it })
+        }
+        if (offers4k) RequestButton(seerr, title, title.state4k(), "Request in 4K", is4k = true, onProblem = { problem = it })
     }
     Text(problem, color = Mist)
 }
 
-/** Connects the Discover section to a requests server, with the same account as the media server. */
+/** A button while the title can still be asked for, and a plain line once it has been or has arrived. */
+@Composable
+private fun RequestButton(
+    seerr: SeerrClient,
+    title: SeerrTitle,
+    initial: RequestState,
+    label: String,
+    is4k: Boolean,
+    onProblem: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var state by remember(title.id, is4k) { mutableStateOf(initial) }
+    if (state != RequestState.NOT_REQUESTED) {
+        Text(if (is4k) "4K: ${state.label.lowercase()}" else state.label, color = Mist)
+        return
+    }
+    PillButton(primary = !is4k, modifier = if (is4k) Modifier else Modifier.initialFocus(), onClick = {
+        scope.launchSafely(onError = onProblem) {
+            seerr.request(title.mediaType, title.id, is4k)
+            state = RequestState.REQUESTED
+        }
+    }) { Text(label) }
+}
+
+/**
+ * Connects the Discover section to a requests server. The server decides which kinds of account
+ * may sign in, so one box takes either an email address or a media server username.
+ */
 @Composable
 private fun ConnectRequests(seerr: SeerrClient, onConnected: () -> Unit) {
     val session = app().session
     val scope = rememberCoroutineScope()
     val usesPassword = session.kind != ServerKind.PLEX
     var address by rememberSaveable { mutableStateOf(session.seerrUrl) }
-    var username by rememberSaveable { mutableStateOf(session.activeName) }
+    var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    val field = Modifier.width(480.dp)
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Connect a requests server", style = MaterialTheme.typography.headlineMedium)
-        Text("Discover uses a Seerr server to show what is popular and take requests.", color = Mist)
-        ConnectField("Requests address, for example requests.example.com", address) { address = it }
+        Text("Use the account you sign in to Seerr with in a browser.", color = Mist)
+        AppTextField("Requests address, for example requests.example.com", address, field) { address = it }
         if (usesPassword) {
-            ConnectField("Username", username) { username = it }
-            ConnectField("Password", password, hidden = true) { password = it }
+            AppTextField("Email or username", name, field) { name = it }
+            AppTextField("Password", password, field, hidden = true) { password = it }
         }
         PillButton(primary = true, onClick = {
             status = "Connecting…"
             scope.launchSafely(onError = { status = it }) {
-                seerr.signIn(address, username, password)
+                seerr.signIn(address, name, password)
                 onConnected()
             }
         }) { Text("Connect") }
         Text(status, color = Mist)
     }
-}
-
-@Composable
-private fun ConnectField(label: String, value: String, hidden: Boolean = false, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { androidx.compose.material3.Text(label) },
-        singleLine = true,
-        visualTransformation = if (hidden) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        modifier = Modifier.width(480.dp),
-    )
 }

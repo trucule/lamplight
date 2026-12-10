@@ -33,11 +33,11 @@ Not included: scheduling recordings, scrolling the guide past three hours, brows
 Discover needs a Seerr server (the successor to Overseerr and Jellyseerr). Open Discover from Home and fill in:
 
 - **Requests address**: where you open Seerr in a browser, for example `requests.example.com`. An address with no port is treated as https.
-- **Username and password**: the same Emby or Jellyfin account you use to sign in to Seerr. Lamplight sends them to Seerr once and keeps only the session it gets back, which lasts about 30 days.
+- **Email or username, and password**: the account you sign in to Seerr with in a browser. Lamplight asks the server which kinds of account it accepts. An email address signs in as a local Seerr account. A username signs in as an Emby or Jellyfin account, when the server allows that. Lamplight sends the credentials once and keeps only the session it gets back, which lasts about 30 days.
 
-With a Plex profile there is no username or password. Lamplight signs in to Seerr with your Plex account.
+With a Plex profile there is no name or password. Lamplight signs in to Seerr with your Plex account.
 
-Local Seerr accounts (email and password) and API keys are not supported. Disconnect, on the Discover screen, forgets the session.
+API keys are not supported. Disconnect, on the Discover screen, forgets the session. When the server accepts 4K requests, a title's page offers "Request in 4K" as well.
 
 ## What differs by server
 

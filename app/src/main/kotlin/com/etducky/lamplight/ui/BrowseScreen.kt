@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -109,13 +108,7 @@ private fun SearchBar(text: String, onChange: (String) -> Unit) {
         if (canListen) {
             PillButton(onClick = { startListening(listen) }) { Text("Speak") }
         }
-        OutlinedTextField(
-            value = text,
-            onValueChange = onChange,
-            label = { androidx.compose.material3.Text("Search by title") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
+        AppTextField("Search by title", text, Modifier.weight(1f), onChange = onChange)
     }
 }
 

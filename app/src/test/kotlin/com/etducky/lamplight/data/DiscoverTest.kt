@@ -45,6 +45,19 @@ class DiscoverTest {
     }
 
     @Test
+    fun `the requests server's settings decide how to sign in`() {
+        val localOnly = SeerrSettings(localLogin = true, mediaServerLogin = false)
+        val both = SeerrSettings(localLogin = true, mediaServerLogin = true)
+        val mediaOnly = SeerrSettings(localLogin = false, mediaServerLogin = true)
+        assertEquals(true, usesLocalLogin(localOnly, "chris"))
+        assertEquals(true, usesLocalLogin(both, "chris@example.com"))
+        assertEquals(false, usesLocalLogin(both, "chris"))
+        assertEquals(false, usesLocalLogin(mediaOnly, "chris@example.com"))
+        assertEquals(true, SeerrSettings(series4kEnabled = true).takes4k("tv"))
+        assertEquals(false, SeerrSettings(series4kEnabled = true).takes4k("movie"))
+    }
+
+    @Test
     fun `versions are named by picture width and picked by id`() {
         val uhd = MediaSource(id = "a", name = "Remux", mediaStreams = listOf(MediaStream(type = "Video", width = 3840)))
         val hd = MediaSource(id = "b", supportsDirectStream = true, mediaStreams = listOf(MediaStream(type = "Video", width = 1920)))
