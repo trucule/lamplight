@@ -99,9 +99,10 @@ data class PlexUser(val id: Long = 0, val username: String? = null, val title: S
 data class PlexResource(
     val name: String = "",
     val provides: String = "",
+    val owned: Boolean = true,
     val accessToken: String? = null,
     val connections: List<PlexConnection> = emptyList(),
 )
 
 @Serializable
-data class PlexConnection(val uri: String = "", val address: String = "")
+data class PlexConnection(val uri: String = "", val local: Boolean = false, val relay: Boolean = false)

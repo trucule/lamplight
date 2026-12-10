@@ -36,6 +36,11 @@ class Session(context: Context) {
         get() = read("seerrCookie")
         set(value) = write("seerrCookie", value)
 
+    /** The saved order of the buttons along the top of Home, as entry keys. */
+    var menuOrder: List<String>
+        get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
+        set(value) = write("menuOrder", value.joinToString("\n"))
+
     val deviceId: String
         get() = read("device").ifEmpty { UUID.randomUUID().toString().also { write("device", it) } }
 
@@ -82,6 +87,9 @@ fun normalizeServerUrl(input: String, kind: ServerKind): String {
     val bare = withScheme.removeSuffix("/emby").removeSuffix("/Emby")
     return if (kind == ServerKind.EMBY) "$bare/emby" else bare
 }
+
+/** The host part of an address, for naming a server in the profile list. */
+fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore(':')
 
 /** No port, or port 443, means TLS. Any other port, such as 8096 or 32400, is treated as plain http. */
 private fun defaultScheme(address: String): String {

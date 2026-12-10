@@ -13,7 +13,10 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
-/** Switches between users who have signed in on this device, without typing a password again. */
+/**
+ * Switches between sign-ins on this device without typing a password again. Each one is a user on
+ * a server, so this is also how to move between your own server and a friend's.
+ */
 @Composable
 fun ProfilesScreen(onSwitched: () -> Unit, onAdd: () -> Unit, onSignedOut: () -> Unit) {
     val session = app().session
@@ -22,17 +25,17 @@ fun ProfilesScreen(onSwitched: () -> Unit, onAdd: () -> Unit, onSignedOut: () ->
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Who is watching?", style = MaterialTheme.typography.headlineSmall)
+        Text("Choose a profile", style = MaterialTheme.typography.headlineSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(session.profiles) { profile ->
                 PillButton(onClick = {
                     session.activate(profile)
                     onSwitched()
-                }) { Text(profile.name) }
+                }) { Text(listOf(profile.name, profile.place).joinToString("     ")) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PillButton(onClick = onAdd, modifier = Modifier.initialFocus()) { Text("Add profile") }
+            PillButton(onClick = onAdd, modifier = Modifier.initialFocus()) { Text("Add a server or profile") }
             if (session.isLoggedIn) {
                 PillButton(onClick = {
                     session.signOut()

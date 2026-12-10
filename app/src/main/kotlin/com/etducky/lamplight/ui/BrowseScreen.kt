@@ -79,8 +79,14 @@ private fun PagedGrid(query: BrowseQuery, open: (String) -> Unit) {
     val app = app()
     val paged = remember { app.browseCache.get(query) { start, limit -> app.api.browse(query, start, limit) } }
     LaunchedEffect(paged) { paged.refresh() }
+    PagedPosterGrid(paged, open)
+}
+
+/** A poster grid that asks for more as the remote nears the end of what is loaded. */
+@Composable
+fun PagedPosterGrid(paged: PagedItems, open: (String) -> Unit) {
     val grid = rememberLazyGridState()
-    val nearEnd by remember { derivedStateOf { grid.lastVisibleIndex() >= paged.items.size - PAGE_SIZE / 2 } }
+    val nearEnd by remember(paged) { derivedStateOf { grid.lastVisibleIndex() >= paged.items.size - PAGE_SIZE / 2 } }
     LaunchedEffect(nearEnd, paged.items.size) {
         if (nearEnd) paged.loadMore()
     }

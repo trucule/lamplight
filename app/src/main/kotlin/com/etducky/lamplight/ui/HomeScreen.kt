@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -22,6 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -29,7 +36,10 @@ import androidx.tv.material3.Text
 import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.SeerrClient
 import com.etducky.lamplight.data.Shelf
-import com.etducky.lamplight.data.toLibraryItem
+import com.etducky.lamplight.data.DiscoverFilter
+import com.etducky.lamplight.data.arrangeMenu
+import com.etducky.lamplight.data.matching
+import com.etducky.lamplight.data.moveMenuEntry
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.facts
 import com.etducky.lamplight.data.title
@@ -69,7 +79,7 @@ private suspend fun loadHome(app: LamplightApp): HomeData = coroutineScope {
 
 /** What is popular right now, narrowed to what is already in the library. Empty until Discover is connected. */
 private suspend fun trendingOnServer(seerr: SeerrClient): List<Item> =
-    if (seerr.isConnected) seerr.trending().mapNotNull { it.toLibraryItem() } else emptyList()
+    if (seerr.isConnected) matching(seerr.trending(), DiscoverFilter(onServer = true)) else emptyList()
 
 /** Suggestions are extras. If a server cannot supply them the rest of Home still loads. */
 private suspend fun <T> optional(request: suspend () -> List<T>): List<T> = try {
@@ -121,22 +131,90 @@ private fun FocusedBackdrop(focused: State<Item?>) = Backdrop(focused.value)
 @Composable
 private fun FocusedHero(focused: State<Item?>) = Hero(focused.value, Modifier.height(HERO_HEIGHT))
 
+/** One button along the top of Home. */
+private data class MenuEntry(val key: String, val label: String, val route: String)
+
+private fun menuEntries(libraries: List<Item>): List<MenuEntry> =
+    listOf(MenuEntry("search", "Search", BROWSE_ALL)) +
+        libraries.map { MenuEntry("library/${it.id}", it.name, routeFor(it)) } +
+        MenuEntry("discover", "Discover", DISCOVER)
+
+private val MOVE_STEPS = mapOf(Key.DirectionLeft to -1, Key.DirectionRight to 1)
+private val PLACE_KEYS = setOf(Key.Back, Key.DirectionUp, Key.DirectionDown)
+
+/**
+ * Search, the libraries and Discover, in the order the user has put them. Holding Select on a
+ * button picks it up, Left and Right carry it along the row, and Select puts it down.
+ */
 @Composable
 private fun TopBar(libraries: List<Item>, open: (String) -> Unit) {
     val session = app().session
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = SCREEN_PADDING, end = SCREEN_PADDING, top = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { PillButton(onClick = { open(BROWSE_ALL) }, modifier = Modifier.initialFocus()) { Text("Search") } }
-            items(libraries) { library -> PillButton(onClick = { open(routeFor(library)) }) { Text(library.name) } }
-            item { PillButton(onClick = { open(DISCOVER) }) { Text("Discover") } }
-        }
-        PillButton(onClick = { open(PROFILES) }) { Text(session.activeName.ifEmpty { "Profiles" }) }
-        Clock()
+    val entries = remember(libraries) { menuEntries(libraries).associateBy { it.key } }
+    var order by remember(entries) { mutableStateOf(arrangeMenu(entries.keys.toList(), session.menuOrder)) }
+    var carried by remember { mutableStateOf<String?>(null) }
+    val move: (String, Int) -> Unit = { key, step ->
+        order = moveMenuEntry(order, key, step)
+        session.menuOrder = order
     }
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = SCREEN_PADDING, end = SCREEN_PADDING, top = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(order, key = { _, key -> key }) { index, key ->
+                    entries[key]?.let { entry ->
+                        MenuButton(
+                            entry = entry,
+                            first = index == 0,
+                            carried = carried == key,
+                            onOpen = { open(entry.route) },
+                            onCarry = { carried = key.takeIf { carried != key } },
+                            onMove = { step -> move(key, step) },
+                        )
+                    }
+                }
+            }
+            PillButton(onClick = { open(PROFILES) }) { Text(session.activeName.ifEmpty { "Profiles" }) }
+            Clock()
+        }
+        if (carried != null) {
+            Text(
+                text = "Left and Right move it. Select puts it down.",
+                color = Mist,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = SCREEN_PADDING, top = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuButton(
+    entry: MenuEntry,
+    first: Boolean,
+    carried: Boolean,
+    onOpen: () -> Unit,
+    onCarry: () -> Unit,
+    onMove: (Int) -> Unit,
+) {
+    val start = if (first) Modifier.initialFocus() else Modifier
+    PillButton(
+        onClick = if (carried) onCarry else onOpen,
+        onLongClick = onCarry,
+        primary = carried,
+        modifier = start.onPreviewKeyEvent { event -> carried && carryKey(event, onMove, onCarry) },
+    ) { Text(entry.label) }
+}
+
+/** While a button is carried, Left and Right move it and leaving the row puts it down. */
+private fun carryKey(event: KeyEvent, onMove: (Int) -> Unit, onPlace: () -> Unit): Boolean {
+    val step = MOVE_STEPS[event.key]
+    val pressed = event.type == KeyEventType.KeyDown
+    if (step != null && pressed) onMove(step)
+    if (event.key in PLACE_KEYS && pressed) onPlace()
+    return step != null || event.key == Key.Back
 }
 
 @Composable

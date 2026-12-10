@@ -141,12 +141,26 @@ private fun plexItemType(query: BrowseQuery, sectionType: String?): String {
     return if (query.music) ALBUM_TYPE else chip ?: SECTION_ITEM_TYPE[sectionType] ?: MOVIE_TYPE
 }
 
-/** The token for one server. A shared server has its own, listed under the account's resources. */
-fun plexServerToken(resources: List<PlexResource>, serverUrl: String, accountToken: String): String {
-    val host = serverUrl.substringAfter("://").substringBefore('/').substringBefore(':')
-    val servers = resources.filter { "server" in it.provides }
-    val match = servers.firstOrNull { server -> server.connections.any { host == it.address || host in it.uri } }
-    return (match ?: servers.singleOrNull())?.accessToken ?: accountToken
+/**
+ * The servers a Plex account can use, its own and those shared with it. A shared server has its
+ * own token. Each server's addresses are ordered home network first, then direct, then Plex's relay.
+ */
+fun plexLinkedServers(resources: List<PlexResource>, accountToken: String, user: PlexUser): List<LinkedServer> =
+    resources.filter { "server" in it.provides }.map { server ->
+        LinkedServer(
+            name = server.name,
+            owned = server.owned,
+            token = server.accessToken ?: accountToken,
+            addresses = server.connections.sortedBy(::connectionRank).map { it.uri },
+            accountId = user.id.toString(),
+            accountName = user.title ?: user.username ?: "Plex",
+        )
+    }
+
+private fun connectionRank(connection: PlexConnection): Int = when {
+    connection.relay -> 2
+    connection.local -> 0
+    else -> 1
 }
 
 /**

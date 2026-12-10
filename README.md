@@ -6,7 +6,9 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 
 ## What it does
 
-- Choose Emby, Jellyfin or Plex on the sign-in screen. Emby and Jellyfin sign in with a username and password. Plex signs in with a code you enter at plex.tv/link.
+- Choose Emby, Jellyfin or Plex on the sign-in screen. Emby and Jellyfin sign in with a server address, username and password. Plex signs in with a code you enter at plex.tv/link, then lists every server the account can use, its own and those friends share with it.
+- Add as many servers as you like from Profiles. Each sign-in is saved with its server, so switching profile is also how you switch server.
+- The buttons along the top of Home can be rearranged. Hold Select on one to pick it up, move it with Left and Right, and press Select to put it down.
 - An address with no port, or with port 443, is treated as https.
 - Profiles: every sign-in is saved with its server, and you switch between them without signing in again. Profiles can be on different servers and different kinds of server. Tokens are saved and passwords are not.
 - Home screen with Continue watching, Next up, Recently added and Libraries.
@@ -18,7 +20,7 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 - Series pages with seasons and episodes. When an episode ends, the next one starts after a 10 second countdown.
 - A version picker when the server holds a title more than once, for example in 4K and in 1080p.
 - Suggestions drawn only from your library: rows on Home based on what you watched, and "More like this" on each title's page.
-- Discover: connect a Seerr requests server to see what is popular, watch what is already on your server, and request the rest. Requested titles appear in the rest of the app only once they have arrived.
+- Discover: connect a Seerr requests server to see what is popular, watch what is already on your server, and request the rest. Filter chips narrow it to movies or series, to what is on your server, to a genre, or to a streaming service. Requested titles appear in the rest of the app only once they have arrived.
 - Skip intro button while the intro plays, on servers that have intro markers.
 - Live TV: recordings, and a guide with one row per channel covering the next three hours.
 - Music: album grids with the same search and filters, album pages, and album playback that carries on while you browse, with a mini player along the bottom.

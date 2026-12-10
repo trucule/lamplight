@@ -81,12 +81,14 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
             header(if (isJellyfin) "Authorization" else "X-Emby-Authorization", identity(token = ""))
             jsonBody(LoginRequest(username, password))
         }.body()
-        session.signIn(Profile(result.user.id, result.user.name, result.accessToken, base, kind))
+        session.signIn(Profile(result.user.id, result.user.name, result.accessToken, base, kind, hostOf(base)))
     }
 
     override suspend fun requestLinkCode(): LinkCode = error("${kind.label} signs in with a username and password.")
 
-    override suspend fun completeLink(server: String, link: LinkCode): Boolean = false
+    override suspend fun completeLink(link: LinkCode): List<LinkedServer>? = null
+
+    override suspend fun signInTo(server: LinkedServer): Unit = error("${kind.label} signs in with a username and password.")
 
     override suspend fun views(): List<Item> = page(userPath("/Views", "/UserViews")).items
 

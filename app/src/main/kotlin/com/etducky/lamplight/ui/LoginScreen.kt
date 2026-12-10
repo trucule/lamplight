@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.LinkCode
+import com.etducky.lamplight.data.LinkedServer
 import com.etducky.lamplight.data.MediaServer
 import com.etducky.lamplight.data.ServerKind
 import com.etducky.lamplight.data.friendlyMessage
@@ -49,8 +50,12 @@ fun LoginScreen(onSignedIn: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ServerKind.entries.forEach { option -> ToggleChip(option.label, option == kind) { kind = option } }
         }
-        AppTextField("Server address, for example media.example.com", server, FIELD) { server = it }
-        if (api.usesLinkCode) LinkSignIn(api, server, onSignedIn) else PasswordSignIn(api, server, onSignedIn)
+        if (api.usesLinkCode) {
+            LinkSignIn(api, onSignedIn)
+        } else {
+            AppTextField("Server address, for example media.example.com", server, FIELD) { server = it }
+            PasswordSignIn(api, server, onSignedIn)
+        }
     }
 }
 
@@ -72,39 +77,74 @@ private fun PasswordSignIn(api: MediaServer, server: String, onSignedIn: () -> U
     Text(status, color = Mist)
 }
 
-/** Shows a short code to enter on another device, then waits for the account to be connected. */
+/**
+ * Shows a short code to enter on another device, waits for the account to be connected, then
+ * offers every server that account can use, its own and those shared by friends.
+ */
 @Composable
-private fun LinkSignIn(api: MediaServer, server: String, onSignedIn: () -> Unit) {
+private fun LinkSignIn(api: MediaServer, onSignedIn: () -> Unit) {
     val scope = rememberCoroutineScope()
     var link by remember { mutableStateOf<LinkCode?>(null) }
+    var servers by remember { mutableStateOf<List<LinkedServer>?>(null) }
     var status by remember { mutableStateOf("") }
+    val choose: (LinkedServer) -> Unit = { server ->
+        status = "Connecting to ${server.name}…"
+        scope.launchSafely(onError = { status = it }) {
+            api.signInTo(server)
+            onSignedIn()
+        }
+    }
     PillButton(primary = true, onClick = {
-        status = if (server.isBlank()) "Enter the server address first." else ""
-        if (server.isNotBlank()) scope.launchSafely(onError = { status = it }) { link = api.requestLinkCode() }
+        status = ""
+        servers = null
+        scope.launchSafely(onError = { status = it }) { link = api.requestLinkCode() }
     }) { Text(if (link == null) "Get a link code" else "Get a new code") }
-    link?.let { current ->
-        Text("On a phone or computer, open ${current.url} and enter this code.")
-        Text(current.code, style = MaterialTheme.typography.displayMedium)
-        LaunchedEffect(current) { status = waitForLink(api, server, current, onSignedIn) }
+    val found = servers
+    val code = link
+    when {
+        found != null -> ServerChoices(found, choose)
+        code != null -> {
+            Text("On a phone or computer, open ${code.url} and enter this code.")
+            Text(code.code, style = MaterialTheme.typography.displayMedium)
+            LaunchedEffect(code) { waitForLink(api, code, onServers = { servers = it }, onProblem = { status = it }) }
+        }
     }
     Text(status, color = Mist)
 }
 
-/** Returns the message to show when waiting ends without a sign-in, or an empty string after one. */
-private suspend fun waitForLink(api: MediaServer, server: String, link: LinkCode, onSignedIn: () -> Unit): String {
-    repeat(LINK_POLLS) {
-        delay(LINK_POLL_MS)
-        val linked = try {
-            api.completeLink(server, link)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return friendlyMessage(e)
-        }
-        if (linked) {
-            onSignedIn()
-            return ""
+@Composable
+private fun ServerChoices(servers: List<LinkedServer>, onChoose: (LinkedServer) -> Unit) {
+    if (servers.isEmpty()) {
+        Text("This account has no servers to connect to.", color = Mist)
+        return
+    }
+    Text("Choose a server")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        servers.forEachIndexed { index, server ->
+            val start = if (index == 0) Modifier.initialFocus() else Modifier
+            PillButton(onClick = { onChoose(server) }, modifier = start) {
+                Text(if (server.owned) server.name else "${server.name} (shared with you)")
+            }
         }
     }
-    return "That code has expired. Get a new one."
+}
+
+/** Asks every couple of seconds whether the code has been entered, until it has or it expires. */
+private suspend fun waitForLink(
+    api: MediaServer,
+    link: LinkCode,
+    onServers: (List<LinkedServer>) -> Unit,
+    onProblem: (String) -> Unit,
+) {
+    try {
+        repeat(LINK_POLLS) {
+            delay(LINK_POLL_MS)
+            api.completeLink(link)?.let { return onServers(it) }
+        }
+        onProblem("That code has expired. Get a new one.")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onProblem(friendlyMessage(e))
+    }
 }

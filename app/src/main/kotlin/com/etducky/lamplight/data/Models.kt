@@ -98,7 +98,11 @@ data class Profile(
     val token: String,
     val serverUrl: String = "",
     val kind: ServerKind = ServerKind.EMBY,
-)
+    val serverName: String = "",
+) {
+    /** Which server this profile is on, for telling profiles apart: "Plex, Den". */
+    val place: String get() = listOf(kind.label, serverName).filter { it.isNotEmpty() }.joinToString(", ")
+}
 
 /**
  * What was picked on the detail page before playing. -1 leaves a stream to the server, and an

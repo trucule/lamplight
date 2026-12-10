@@ -3,7 +3,9 @@ package com.etducky.lamplight.data
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -11,11 +13,13 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.url
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 
 private const val PLEX_TV = "https://plex.tv/api/v2"
 private const val LINK_URL = "plex.tv/link"
 private const val LIBRARY = "com.plexapp.plugins.library"
 private const val ROW_LIMIT = 16
+private const val PROBE_MS = 4_000L
 private const val SEARCH_LIMIT = 30
 private const val POSTER_PX = 480
 private const val WIDE_PX = 640
@@ -29,6 +33,7 @@ private val SEARCHABLE = setOf("movie", "show", "episode")
 class PlexServer(private val session: Session) : MediaServer {
     private val client = HttpClient(OkHttp) {
         expectSuccess = true
+        install(HttpTimeout)
         install(ContentNegotiation) { json(plexJson) }
     }
 
@@ -49,21 +54,40 @@ class PlexServer(private val session: Session) : MediaServer {
         return LinkCode(pin.id.toString(), pin.code, LINK_URL)
     }
 
-    override suspend fun completeLink(server: String, link: LinkCode): Boolean {
+    override suspend fun completeLink(link: LinkCode): List<LinkedServer>? {
         val pin: PlexPin = client.get {
             plexTv("/pins/${link.id}", token = null)
             parameter("code", link.code)
         }.body()
-        val accountToken = pin.authToken ?: return false
-        val base = normalizeServerUrl(server, ServerKind.PLEX)
+        val accountToken = pin.authToken ?: return null
         val user: PlexUser = client.get { plexTv("/user", accountToken) }.body()
         val resources: List<PlexResource> = client.get {
             plexTv("/resources", accountToken)
             parameter("includeHttps", 1)
+            parameter("includeRelay", 1)
         }.body()
-        val name = user.title ?: user.username ?: "Plex"
-        session.signIn(Profile("plex-${user.id}", name, plexServerToken(resources, base, accountToken), base, ServerKind.PLEX))
-        return true
+        return plexLinkedServers(resources, accountToken, user)
+    }
+
+    /** Uses the first of the server's addresses that answers, so the same sign-in works at home and away. */
+    override suspend fun signInTo(server: LinkedServer) {
+        val address = server.addresses.firstOrNull { answers(it, server.token) }
+            ?: error("Can't reach ${server.name}. It may be offline, or its remote access may be off.")
+        val profileId = "plex-${server.accountId}-${server.name}"
+        session.signIn(Profile(profileId, server.accountName, server.token, address, ServerKind.PLEX, server.name))
+    }
+
+    private suspend fun answers(address: String, token: String): Boolean = try {
+        client.get {
+            url("$address/identity")
+            header("X-Plex-Token", token)
+            timeout { requestTimeoutMillis = PROBE_MS }
+        }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     override suspend fun views(): List<Item> {

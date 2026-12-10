@@ -22,11 +22,40 @@ class DiscoverTest {
     }
 
     @Test
-    fun `only titles already on the server become library cards`() {
-        assertEquals("8812", available.toLibraryItem()?.id)
-        assertNull(available.toLibraryItem()?.request)
-        assertNull(available.copy(mediaInfo = SeerrMediaInfo(status = 2)).toLibraryItem())
-        assertNull(available.copy(mediaInfo = null).toLibraryItem())
+    fun `on my server keeps only titles that are available`() {
+        val requested = available.copy(id = 7, mediaInfo = SeerrMediaInfo(status = 2))
+        val titles = listOf(available, requested, available.copy(id = 9, mediaInfo = null))
+        assertEquals(listOf("movie/603"), matching(titles, DiscoverFilter(onServer = true)).map { it.id })
+        assertEquals(3, matching(titles, DiscoverFilter()).size)
+    }
+
+    @Test
+    fun `filters choose the list and its parameters`() {
+        assertEquals("/discover/trending", discoverPath(DiscoverFilter(onServer = true)))
+        assertEquals("/discover/tv", discoverPath(DiscoverFilter(mediaType = "tv")))
+        val netflixComedy = DiscoverFilter(genre = SeerrNamed(35, "Comedy"), service = SeerrNamed(8, "Netflix"))
+        assertEquals("/discover/movies", discoverPath(netflixComedy))
+        assertEquals(mapOf("page" to "2", "genre" to "35", "watchProviders" to "8", "watchRegion" to "US"), discoverParameters(netflixComedy, 2, "US"))
+        assertEquals(DiscoverFilter(onServer = true), netflixComedy.copy(mediaType = "movie", onServer = true).toggleKind("movie"))
+    }
+
+    @Test
+    fun `a library item is matched by kind, name and year`() {
+        val wanted = Item(id = "tv/1", name = "Ben & Holly's Little Kingdom", type = "Series", productionYear = 2009)
+        assertEquals(true, sameTitle(Item(name = "Ben and Holly's Little Kingdom", type = "Series", productionYear = 2009), wanted))
+        assertEquals(true, sameTitle(Item(name = "Ben & Holly's Little Kingdom", type = "Series", productionYear = 2010), wanted))
+        assertEquals(false, sameTitle(Item(name = "Landline", type = "Movie", productionYear = 2017), wanted))
+        assertEquals(false, sameTitle(Item(name = "Ben & Holly's Little Kingdom", type = "Series", productionYear = 2020), wanted))
+    }
+
+    @Test
+    fun `the menu keeps its saved order and moves one step at a time`() {
+        val keys = listOf("search", "library/1", "library/2", "discover")
+        assertEquals(listOf("discover", "search", "library/1", "library/2"), arrangeMenu(keys, listOf("discover", "search")))
+        assertEquals(keys, arrangeMenu(keys, emptyList()))
+        assertEquals(listOf("search", "library/1", "discover", "library/2"), moveMenuEntry(keys, "discover", -1))
+        assertEquals(keys, moveMenuEntry(keys, "discover", 1))
+        assertEquals(keys, moveMenuEntry(keys, "missing", 1))
     }
 
     @Test

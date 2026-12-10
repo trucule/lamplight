@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,7 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.etducky.lamplight.data.DiscoverFilter
+import com.etducky.lamplight.data.DiscoverOptions
+import com.etducky.lamplight.data.DiscoverPager
 import com.etducky.lamplight.data.Item
+import com.etducky.lamplight.data.locate
+import com.etducky.lamplight.data.matching
 import com.etducky.lamplight.data.RequestState
 import com.etducky.lamplight.data.SeerrClient
 import com.etducky.lamplight.data.SeerrTitle
@@ -37,6 +45,9 @@ import com.etducky.lamplight.data.toItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private const val TYPING_PAUSE_MS = 400L
 private val TEXT_COLUMN = 620.dp
@@ -75,6 +86,7 @@ private suspend fun loadShelves(seerr: SeerrClient): List<Shelf> = coroutineScop
 private fun DiscoverContent(seerr: SeerrClient, open: (String) -> Unit, onDisconnect: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
     var term by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable(stateSaver = DiscoverFilterSaver) { mutableStateOf(DiscoverFilter()) }
     LaunchedEffect(typed) {
         delay(TYPING_PAUSE_MS)
         term = typed
@@ -88,8 +100,56 @@ private fun DiscoverContent(seerr: SeerrClient, open: (String) -> Unit, onDiscon
             AppTextField("Search for something to request", typed, Modifier.weight(1f)) { typed = it }
             PillButton(onClick = onDisconnect) { Text("Disconnect") }
         }
-        if (term.isBlank()) DiscoverShelves(seerr, open) else DiscoverResults(seerr, term, open)
+        DiscoverFilterBar(seerr, filter, onChange = { filter = it })
+        when {
+            term.isNotBlank() -> DiscoverResults(seerr, term, filter, open)
+            filter.isActive -> key(filter) { FilteredGrid(seerr, filter, open) }
+            else -> DiscoverShelves(seerr, open)
+        }
     }
+}
+
+/** Lets the chips survive a trip to a title's page and back. */
+private val DiscoverFilterSaver = Saver<DiscoverFilter, String>(
+    save = { Json.encodeToString(it) },
+    restore = { Json.decodeFromString<DiscoverFilter>(it) },
+)
+
+private suspend fun loadOptions(seerr: SeerrClient, kind: String): DiscoverOptions =
+    seerr.options(kind, seerr.settings().streamingRegion)
+
+/**
+ * Narrow Discover to movies or series, to what is already on the server, to a genre, or to what
+ * a streaming service carries. Any chip replaces the shelves with one grid of matches.
+ */
+@Composable
+private fun DiscoverFilterBar(seerr: SeerrClient, filter: DiscoverFilter, onChange: (DiscoverFilter) -> Unit) {
+    val load by rememberLoad(filter.kind, cacheKey = "discoverOptions/${filter.kind}") { loadOptions(seerr, filter.kind) }
+    val options = (load as? Load.Ready)?.value
+    val genres = options?.genres.orEmpty().map { it.name to it }
+    val services = options?.services.orEmpty().map { it.name to it }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = SCREEN_PADDING, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item { ToggleChip("Movies", filter.mediaType == "movie") { onChange(filter.toggleKind("movie")) } }
+        item { ToggleChip("Series", filter.mediaType == "tv") { onChange(filter.toggleKind("tv")) } }
+        item { ToggleChip("On my server", filter.onServer) { onChange(filter.copy(onServer = !filter.onServer)) } }
+        item { PickerChip("Genre", filter.genre?.name, "Any", genres) { onChange(filter.copy(genre = it)) } }
+        item { PickerChip("Service", filter.service?.name, "Any", services) { onChange(filter.copy(service = it)) } }
+    }
+}
+
+@Composable
+private fun FilteredGrid(seerr: SeerrClient, filter: DiscoverFilter, open: (String) -> Unit) {
+    val paged = remember {
+        var pager: DiscoverPager? = null
+        PagedItems { _, _ ->
+            val current = pager ?: DiscoverPager(seerr, filter, seerr.settings().streamingRegion).also { pager = it }
+            current.next()
+        }
+    }
+    PagedPosterGrid(paged, open)
 }
 
 @Composable
@@ -106,8 +166,8 @@ private fun DiscoverShelves(seerr: SeerrClient, open: (String) -> Unit) {
 }
 
 @Composable
-private fun DiscoverResults(seerr: SeerrClient, term: String, open: (String) -> Unit) {
-    val load by rememberLoad(term) { seerr.search(term).map { it.toItem() } }
+private fun DiscoverResults(seerr: SeerrClient, term: String, filter: DiscoverFilter, open: (String) -> Unit) {
+    val load by rememberLoad(term, filter.onServer) { matching(seerr.search(term), filter) }
     LoadView(load) { found ->
         if (found.isEmpty()) Message("Nothing found for \"$term\".") else PosterGrid(found, open)
     }
@@ -143,17 +203,30 @@ fun RequestScreen(mediaType: String, tmdbId: Int, open: (String) -> Unit) {
 
 @Composable
 private fun RequestAction(seerr: SeerrClient, item: Item, title: SeerrTitle, offers4k: Boolean, open: (String) -> Unit) {
-    val libraryId = item.request?.libraryId
     var problem by remember { mutableStateOf("") }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (title.state() == RequestState.AVAILABLE && libraryId != null) {
-            PillButton(onClick = { open(itemRoute(libraryId)) }, modifier = Modifier.initialFocus(), primary = true) { Text("Watch") }
+        if (title.state() == RequestState.AVAILABLE) {
+            WatchButton(item, open, onProblem = { problem = it })
         } else {
             RequestButton(seerr, title, title.state(), "Request", is4k = false, onProblem = { problem = it })
         }
         if (offers4k) RequestButton(seerr, title, title.state4k(), "Request in 4K", is4k = true, onProblem = { problem = it })
     }
     Text(problem, color = Mist)
+}
+
+/** Finds the title in the library first, so Watch always opens the title that was chosen. */
+@Composable
+private fun WatchButton(item: Item, open: (String) -> Unit, onProblem: (String) -> Unit) {
+    val api = app().api
+    val scope = rememberCoroutineScope()
+    PillButton(primary = true, modifier = Modifier.initialFocus(), onClick = {
+        scope.launchSafely(onError = onProblem) {
+            val found = api.locate(item, item.request?.libraryId)
+            if (found == null) onProblem("Lamplight could not find this title in your library. Try searching for it from Home.")
+            found?.let { open(itemRoute(it.id)) }
+        }
+    }) { Text("Watch") }
 }
 
 /** A button while the title can still be asked for, and a plain line once it has been or has arrived. */

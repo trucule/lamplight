@@ -28,6 +28,8 @@ private const val API = "/api/v1"
 private const val SESSION_COOKIE = "connect.sid="
 private const val TMDB_IMAGES = "https://image.tmdb.org/t/p"
 private const val RECENT_REQUESTS = 12
+private const val SERVICE_LIMIT = 24
+private const val MAX_PAGES_PER_LOAD = 10
 
 private val seerrJson = Json {
     ignoreUnknownKeys = true
@@ -55,7 +57,51 @@ private val STATES = mapOf(
 data class RequestInfo(val state: RequestState, val libraryId: String?)
 
 @Serializable
-data class SeerrPage(val results: List<SeerrTitle> = emptyList())
+data class SeerrPage(val page: Int = 1, val totalPages: Int = 1, val results: List<SeerrTitle> = emptyList())
+
+/** A genre or a streaming service, as the requests server lists them. */
+@Serializable
+data class SeerrNamed(val id: Int = 0, val name: String = "", val displayPriority: Int = 0)
+
+/** The state of the Discover filter chips. The default value means "no filter", which shows the shelves. */
+@Serializable
+data class DiscoverFilter(
+    val mediaType: String? = null,
+    val onServer: Boolean = false,
+    val genre: SeerrNamed? = null,
+    val service: SeerrNamed? = null,
+) {
+    val isActive: Boolean get() = mediaType != null || onServer || genre != null || service != null
+
+    /** Genres and services are listed per kind, so a kind is always in effect. Movies unless series is chosen. */
+    val kind: String get() = mediaType ?: "movie"
+
+    /** Choosing a kind again clears it. Changing kind drops the genre and service, whose ids differ by kind. */
+    fun toggleKind(type: String): DiscoverFilter = DiscoverFilter(mediaType = type.takeIf { it != mediaType }, onServer = onServer)
+}
+
+/** What a kind of title can be filtered by. */
+data class DiscoverOptions(val genres: List<SeerrNamed>, val services: List<SeerrNamed>)
+
+/** With only "on my server" chosen, everything trending is searched. Any other filter lists one kind. */
+fun discoverPath(filter: DiscoverFilter): String = when {
+    filter.mediaType == null && filter.genre == null && filter.service == null -> "/discover/trending"
+    filter.kind == "tv" -> "/discover/tv"
+    else -> "/discover/movies"
+}
+
+fun discoverParameters(filter: DiscoverFilter, page: Int, region: String): Map<String, String> = buildMap {
+    put("page", page.toString())
+    filter.genre?.let { put("genre", it.id.toString()) }
+    filter.service?.let {
+        put("watchProviders", it.id.toString())
+        put("watchRegion", region)
+    }
+}
+
+/** Applies the one filter the requests server cannot: whether the title is already in the library. */
+fun matching(titles: List<SeerrTitle>, filter: DiscoverFilter): List<Item> =
+    titles.filter { !filter.onServer || it.state() == RequestState.AVAILABLE }.map { it.toItem() }
 
 @Serializable
 data class SeerrTitle(
@@ -87,6 +133,7 @@ data class SeerrSettings(
     val mediaServerLogin: Boolean = true,
     val movie4kEnabled: Boolean = false,
     val series4kEnabled: Boolean = false,
+    val streamingRegion: String = "US",
 ) {
     fun takes4k(mediaType: String): Boolean = if (mediaType == "tv") series4kEnabled else movie4kEnabled
 }
@@ -140,12 +187,6 @@ fun SeerrTitle.toItem(): Item = Item(
     remoteArt = ArtPaths(tmdbImage("w342", posterPath), tmdbImage("w780", backdropPath), tmdbImage("w1280", backdropPath)),
     request = RequestInfo(state(), libraryId()),
 )
-
-/** The same title as an ordinary library card, for titles that are already on the media server. */
-fun SeerrTitle.toLibraryItem(): Item? {
-    val libraryId = libraryId()?.takeIf { state() == RequestState.AVAILABLE } ?: return null
-    return toItem().copy(id = libraryId, request = null)
-}
 
 /** Picks the session cookie out of a sign-in answer. */
 fun sessionCookie(setCookieHeaders: List<String>): String? =
@@ -214,6 +255,21 @@ class SeerrClient(private val session: Session) {
     suspend fun upcomingMovies(): List<SeerrTitle> =
         titles("/discover/movies") { parameter("primaryReleaseDateGte", LocalDate.now().toString()) }
 
+    suspend fun discover(filter: DiscoverFilter, page: Int, region: String): SeerrPage = client.get {
+        seerr(discoverPath(filter))
+        discoverParameters(filter, page, region).forEach { (name, value) -> parameter(name, value) }
+    }.body()
+
+    /** The genres and the best-known streaming services for movies or for series. */
+    suspend fun options(kind: String, region: String): DiscoverOptions {
+        val genres: List<SeerrNamed> = client.get { seerr("/genres/$kind") }.body()
+        val services: List<SeerrNamed> = client.get {
+            seerr("/watchproviders/${if (kind == "tv") "tv" else "movies"}")
+            parameter("watchRegion", region)
+        }.body()
+        return DiscoverOptions(genres, services.sortedBy { it.displayPriority }.take(SERVICE_LIMIT))
+    }
+
     suspend fun search(term: String): List<SeerrTitle> = titles("/search") { parameter("query", term.trim()) }
 
     suspend fun title(mediaType: String, id: Int): SeerrTitle {
@@ -251,5 +307,31 @@ class SeerrClient(private val session: Session) {
     private fun HttpRequestBuilder.seerr(path: String) {
         url(session.seerrUrl + API + path)
         header("Cookie", session.seerrCookie)
+    }
+}
+
+/**
+ * Feeds a filtered Discover grid one load at a time. Because "on my server" is checked here and not
+ * by the requests server, a page can come back with nothing left in it, so each load keeps reading
+ * pages until it has something to show or runs out.
+ */
+class DiscoverPager(private val seerr: SeerrClient, private val filter: DiscoverFilter, private val region: String) {
+    private var page = 1
+    private var finished = false
+    private var shown = 0
+
+    suspend fun next(): ItemsPage {
+        val found = mutableListOf<Item>()
+        var read = 0
+        while (found.isEmpty() && !finished && read < MAX_PAGES_PER_LOAD) {
+            val answer = seerr.discover(filter, page, region)
+            found += matching(answer.results, filter)
+            finished = page >= answer.totalPages
+            page++
+            read++
+        }
+        if (found.isEmpty()) finished = true
+        shown += found.size
+        return ItemsPage(found, if (finished) shown else Int.MAX_VALUE)
     }
 }

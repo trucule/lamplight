@@ -103,11 +103,13 @@ fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     Button(
         onClick = onClick,
         modifier = modifier,
+        onLongClick = onLongClick,
         colors = ButtonDefaults.colors(
             containerColor = if (primary) Lamp else Slate,
             contentColor = if (primary) Ink else Paper,

@@ -75,15 +75,23 @@ class PlexTest {
     }
 
     @Test
-    fun `a shared server uses its own token`() {
-        val resources = listOf(
-            PlexResource("Den", "server", "den-token", listOf(PlexConnection("https://plex.example.com:443", "203.0.113.9"))),
-            PlexResource("Phone", "client,player", null),
-            PlexResource("Cabin", "server", "cabin-token", listOf(PlexConnection("https://cabin.example.net:32400", "198.51.100.4"))),
+    fun `an account's own and shared servers are listed with their addresses in order`() {
+        val den = PlexResource(
+            "Den", "server", owned = true, accessToken = "den-token",
+            connections = listOf(
+                PlexConnection("https://relay.example", relay = true),
+                PlexConnection("https://remote.example:32400"),
+                PlexConnection("http://10.0.0.5:32400", local = true),
+            ),
         )
-        assertEquals("den-token", plexServerToken(resources, "https://plex.example.com", "account"))
-        assertEquals("account", plexServerToken(resources, "https://elsewhere.example.org", "account"))
-        assertEquals("cabin-token", plexServerToken(resources.drop(2), "https://elsewhere.example.org", "account"))
+        val cabin = PlexResource("Cabin", "server", owned = false, accessToken = null)
+        val servers = plexLinkedServers(listOf(den, PlexResource("Phone", "client,player"), cabin), "account", PlexUser(42, title = "Chris"))
+        assertEquals(listOf("Den", "Cabin"), servers.map { it.name })
+        assertEquals(listOf("http://10.0.0.5:32400", "https://remote.example:32400", "https://relay.example"), servers[0].addresses)
+        assertEquals("den-token", servers[0].token)
+        assertEquals("account", servers[1].token)
+        assertFalse(servers[1].owned)
+        assertEquals("Chris", servers[1].accountName)
     }
 
     @Test

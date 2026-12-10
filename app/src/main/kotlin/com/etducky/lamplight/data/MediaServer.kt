@@ -21,6 +21,19 @@ enum class PlaybackEvent { START, PROGRESS, STOPPED }
 data class LinkCode(val id: String, val code: String, val url: String)
 
 /**
+ * A server a linked account can use: its own, or one a friend shares with it. Addresses are in
+ * the order to try them.
+ */
+data class LinkedServer(
+    val name: String,
+    val owned: Boolean,
+    val token: String,
+    val addresses: List<String>,
+    val accountId: String,
+    val accountName: String,
+)
+
+/**
  * Everything the screens and the player ask of a media server. Each kind of server has one
  * implementation, and nothing outside the data package knows which one it is talking to.
  * Items come back in one shape whatever the server calls its fields.
@@ -39,8 +52,11 @@ interface MediaServer {
 
     suspend fun requestLinkCode(): LinkCode
 
-    /** Checks once whether the code has been entered. Signs in and returns true when it has. */
-    suspend fun completeLink(server: String, link: LinkCode): Boolean
+    /** Checks once whether the code has been entered. Null until it has, then the account's servers. */
+    suspend fun completeLink(link: LinkCode): List<LinkedServer>?
+
+    /** Signs in to one of the servers a linked account can use. */
+    suspend fun signInTo(server: LinkedServer)
 
     suspend fun views(): List<Item>
     suspend fun resume(): List<Item>
