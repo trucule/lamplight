@@ -22,7 +22,7 @@ import com.etducky.lamplight.player.PlayerScreen
 private const val LOGIN = "login"
 private const val HOME = "home"
 private const val LIVE_TV = "livetv"
-private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}/{version}"
+private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}/{version}/{convert}"
 private const val DEFAULT_VERSION = "-"
 const val DISCOVER = "discover"
 const val PROFILES = "profiles"
@@ -34,7 +34,7 @@ fun musicRoute(id: String) = "music/$id"
 fun albumRoute(id: String) = "album/$id"
 fun itemRoute(id: String) = "item/$id"
 fun playerRoute(id: String, startTicks: Long, choice: TrackChoice = TrackChoice()) =
-    "player/$id/$startTicks/${choice.audioIndex}/${choice.subtitleIndex}/${choice.version.ifEmpty { DEFAULT_VERSION }}"
+    "player/$id/$startTicks/${choice.audioIndex}/${choice.subtitleIndex}/${choice.version.ifEmpty { DEFAULT_VERSION }}/${if (choice.convert) 1 else 0}"
 
 /** Titles from the requests server carry their kind and number in the id, as in movie/603. */
 fun requestRoute(item: Item) = "request/${item.id}"
@@ -104,7 +104,7 @@ private fun PlayerRoute(entry: NavBackStackEntry, nav: NavHostController) {
     PlayerScreen(
         itemId = entry.arg("id"),
         startTicks = entry.arg("start").toLongOrNull() ?: 0L,
-        choice = TrackChoice(entry.intArg("audio"), entry.intArg("subtitle"), entry.arg("version").takeIf { it != DEFAULT_VERSION }.orEmpty()),
+        choice = TrackChoice(entry.intArg("audio"), entry.intArg("subtitle"), entry.arg("version").takeIf { it != DEFAULT_VERSION }.orEmpty(), entry.intArg("convert") == 1),
         onFinished = { nav.popBackStack() },
         onPlayNext = { nextId -> nav.replaceTop(playerRoute(nextId, 0)) },
     )

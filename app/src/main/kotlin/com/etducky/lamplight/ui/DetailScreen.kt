@@ -90,6 +90,7 @@ private fun VideoSummary(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             VersionPicker(item, choice, onChoice)
             TrackPickers(item, choice, onChoice)
+            ToggleChip("Convert on server", choice.convert) { onChoice(choice.copy(convert = !choice.convert)) }
             StatusButtons(item, onChanged)
         }
     }

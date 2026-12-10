@@ -108,7 +108,13 @@ data class Profile(
  * What was picked on the detail page before playing. -1 leaves a stream to the server, and an
  * empty version means the first one the server lists.
  */
-data class TrackChoice(val audioIndex: Int = -1, val subtitleIndex: Int = -1, val version: String = "")
+data class TrackChoice(
+    val audioIndex: Int = -1,
+    val subtitleIndex: Int = -1,
+    val version: String = "",
+    /** Ask the server for a converted stream even if the device says it can play the original. */
+    val convert: Boolean = false,
+)
 
 val Item.isEpisode: Boolean get() = type == "Episode"
 

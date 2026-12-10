@@ -42,6 +42,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -86,7 +87,7 @@ fun PlayerScreen(
     val app = app()
     val context = LocalContext.current
     // Set when the original file turns out not to play here. The server is then asked to convert it.
-    var convert by rememberSaveable(itemId) { mutableStateOf(false) }
+    var convert by rememberSaveable(itemId) { mutableStateOf(choice.convert) }
     var startAt by rememberSaveable(itemId) { mutableLongStateOf(startTicks) }
     val load by rememberLoad(itemId, convert) {
         coroutineScope {
@@ -133,6 +134,7 @@ private fun Playback(
     var error by remember { mutableStateOf<String?>(null) }
     var view by remember { mutableStateOf<PlayerView?>(null) }
     var controlsShown by remember { mutableStateOf(false) }
+    var decoder by remember { mutableStateOf("") }
 
     DisposableEffect(player) {
         // A problem with the original file is answered by switching to a converted stream at the same
@@ -140,8 +142,11 @@ private fun Playback(
         val listener = playerListener(onEnded = onEnded) { problem ->
             if (plan.isTranscode) error = problem else onNeedsConversion(player.currentPosition * TICKS_PER_MS)
         }
+        val decoderWatch = decoderListener { decoder = it }
         player.addListener(listener)
+        player.addAnalyticsListener(decoderWatch)
         onDispose {
+            player.removeAnalyticsListener(decoderWatch)
             app.reportStopped(report(plan, player))
             app.browseCache.markStale()
             player.removeListener(listener)
@@ -157,7 +162,7 @@ private fun Playback(
             factory = { playerView(it, player, onControls = { shown -> controlsShown = shown }).also { made -> view = made } },
             modifier = Modifier.fillMaxSize(),
         )
-        if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat))
+        if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder))
         if (intro != null && position in intro) {
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { view?.requestFocus() })
         }
@@ -165,11 +170,33 @@ private fun Playback(
     }
 }
 
-/** One line on how the stream is being played, for telling a decoding problem from a server one. */
-private fun streamSummary(plan: StreamPlan, video: Format?): String {
+/**
+ * One line on how the stream is being played: where it comes from, its format and size, its
+ * dynamic range, and which decoder is showing it. Enough to tell a decoding problem from a server one.
+ */
+@OptIn(UnstableApi::class)
+private fun streamSummary(plan: StreamPlan, video: Format?, decoder: String): String {
     val source = if (plan.isTranscode) "Converted by the server" else "Original file"
-    val picture = video?.let { "${it.codecs ?: it.sampleMimeType.orEmpty()}  ${it.width}x${it.height}" } ?: "no video playing"
-    return "$source     $picture"
+    val picture = video?.let { "${it.codecs ?: it.sampleMimeType.orEmpty()}  ${it.width}x${it.height}     ${dynamicRange(it)}" }
+    return listOf(source, picture ?: "no video playing", decoder).filter { it.isNotEmpty() }.joinToString("     ")
+}
+
+@OptIn(UnstableApi::class)
+private fun dynamicRange(video: Format): String = when {
+    video.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
+    video.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10"
+    video.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
+    else -> "SDR"
+}
+
+@OptIn(UnstableApi::class)
+private fun decoderListener(onDecoder: (String) -> Unit) = object : AnalyticsListener {
+    override fun onVideoDecoderInitialized(
+        eventTime: AnalyticsListener.EventTime,
+        decoderName: String,
+        initializedTimestampMs: Long,
+        initializationDurationMs: Long,
+    ) = onDecoder(decoderName)
 }
 
 /** With the controls up, the top of the screen says what is playing and how. */
