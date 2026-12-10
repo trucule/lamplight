@@ -114,7 +114,27 @@ data class TrackChoice(
     val version: String = "",
     /** Ask the server for a converted stream even if the device says it can play the original. */
     val convert: Boolean = false,
-)
+    /** Picked in the player. 0 keeps the original. Anything else has the server scale the picture down to fit. */
+    val maxHeight: Int = 0,
+    /** Picked in the player. 0 keeps the original. Anything else has the server drop frames to fit. */
+    val maxFrameRate: Int = 0,
+) {
+    /** Limits are named by height, and applied by width because films are often cropped in height. */
+    val maxWidth: Int get() = maxHeight * WIDE_NUMERATOR / WIDE_DENOMINATOR
+}
+
+private const val WIDE_NUMERATOR = 16
+private const val WIDE_DENOMINATOR = 9
+private const val FULL_BITRATE = 120_000_000
+private val BITRATE_BY_HEIGHT = listOf(480 to 2_000_000, 720 to 5_000_000, 1080 to 12_000_000)
+
+/** Heights and frame rates offered in the player, largest first. */
+val HEIGHT_LIMITS = listOf(1080, 720, 480)
+val FRAME_RATE_LIMITS = listOf(30, 24)
+
+/** A sensible bitrate, in bits a second, for a picture limited to [maxHeight]. No limit gets the full rate. */
+fun bitrateFor(maxHeight: Int): Int =
+    BITRATE_BY_HEIGHT.firstOrNull { maxHeight in 1..it.first }?.second ?: FULL_BITRATE
 
 val Item.isEpisode: Boolean get() = type == "Episode"
 

@@ -69,6 +69,7 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
     private val isJellyfin: Boolean get() = kind == ServerKind.JELLYFIN
 
     override val supportsFavorites = true
+    override val limitsFrameRate = true
     override val usesLinkCode = false
 
     override val streamHeaders: Map<String, String>
@@ -182,7 +183,8 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
             parameter("AudioStreamIndex", choice.audioIndex.takeIf { it >= 0 })
             parameter("SubtitleStreamIndex", choice.subtitleIndex.takeIf { it >= 0 })
             parameter("MediaSourceId", choice.version.ifEmpty { null })
-            jsonBody(PlaybackInfoRequest(deviceProfile(codecs.video, codecs.audio)))
+            parameter("MaxStreamingBitrate", bitrateFor(choice.maxHeight))
+            jsonBody(PlaybackInfoRequest(deviceProfile(codecs.video, codecs.audio, choice)))
         }.body()
         return planStream(session.serverUrl, itemId, info, choice)
     }

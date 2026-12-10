@@ -42,6 +42,9 @@ interface MediaServer {
     /** False where the server has no per-item favorites. The favorite controls are then hidden. */
     val supportsFavorites: Boolean
 
+    /** Whether the server can drop frames to a chosen rate when it converts a stream. */
+    val limitsFrameRate: Boolean
+
     /** True when sign-in is by link code rather than by username and password. */
     val usesLinkCode: Boolean
 

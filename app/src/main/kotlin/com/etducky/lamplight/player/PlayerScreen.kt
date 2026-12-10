@@ -2,6 +2,8 @@ package com.etducky.lamplight.player
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +70,7 @@ import kotlinx.coroutines.delay
 private const val POSITION_POLL_MS = 500L
 private const val COUNTDOWN_SECONDS = 10
 private const val ONE_SECOND_MS = 1000L
+private const val OPTIONS_HINT = "Resolution and frame rate: press Menu, or press Up once these controls have gone."
 
 private val TOP_SCRIM = Brush.verticalGradient(listOf(Ink.copy(alpha = 0.85f), Color.Transparent))
 
@@ -84,14 +87,15 @@ fun PlayerScreen(
 ) {
     val app = app()
     val context = LocalContext.current
-    // Set when the original file turns out not to play here. The server is then asked to convert it.
-    var convert by rememberSaveable(itemId) { mutableStateOf(choice.convert) }
+    // Starts as what was picked on the detail page. It changes when the original file turns out not to
+    // play here, and when something is picked in the player's options. Either way the stream is asked for again.
+    var picked by remember(itemId) { mutableStateOf(choice) }
     var startAt by rememberSaveable(itemId) { mutableLongStateOf(startTicks) }
-    val load by rememberLoad(itemId, convert) {
+    val load by rememberLoad(itemId, picked) {
         coroutineScope {
-            val codecs = if (convert) DeviceCodecs.NONE else deviceCodecs(context)
+            val codecs = if (picked.convert) DeviceCodecs.NONE else deviceCodecs(context)
             val item = async { app.api.item(itemId) }
-            val plan = async { app.api.playbackPlan(itemId, codecs, choice) }
+            val plan = async { app.api.playbackPlan(itemId, codecs, picked) }
             val loaded = item.await()
             PlayerData(loaded, plan.await(), app.api.introRange(loaded))
         }
@@ -102,11 +106,9 @@ fun PlayerScreen(
             data.plan == null -> Message("The server offered no playable stream.")
             ended -> UpNext(data.item, onPlayNext, onFinished)
             else -> key(data.plan) {
-                Playback(data.item, data.plan, data.intro, startAt, onEnded = { ended = true }) { positionTicks ->
-                    if (!convert) {
-                        startAt = positionTicks
-                        convert = true
-                    }
+                Playback(data.item, data.plan, data.intro, startAt, picked, onEnded = { ended = true }) { wanted, positionTicks ->
+                    startAt = positionTicks
+                    picked = wanted
                 }
             }
         }
@@ -120,8 +122,9 @@ private fun Playback(
     plan: StreamPlan,
     intro: LongRange?,
     startTicks: Long,
+    choice: TrackChoice,
     onEnded: () -> Unit,
-    onNeedsConversion: (positionTicks: Long) -> Unit,
+    onChoice: (TrackChoice, positionTicks: Long) -> Unit,
 ) {
     val app = app()
     val context = LocalContext.current
@@ -133,17 +136,24 @@ private fun Playback(
     var error by remember { mutableStateOf<String?>(null) }
     var controlsShown by remember { mutableStateOf(false) }
     var decoder by remember { mutableStateOf("") }
+    var optionsOpen by remember { mutableStateOf(false) }
+    val restartWith = { wanted: TrackChoice -> onChoice(wanted, player.currentPosition * TICKS_PER_MS) }
 
     DisposableEffect(player) {
         // A problem with the original file is answered by switching to a converted stream at the same
         // position. A problem with a converted stream has no further fallback, so it is shown.
         val listener = playerListener(onEnded = onEnded) { problem ->
-            if (plan.isTranscode) error = problem else onNeedsConversion(player.currentPosition * TICKS_PER_MS)
+            if (plan.isTranscode) error = problem else restartWith(choice.copy(convert = true))
         }
         val decoderWatch = decoderListener { decoder = it }
         player.addListener(listener)
         player.addAnalyticsListener(decoderWatch)
         stage.show(player) { shown -> controlsShown = shown }
+        stage.keys = { event ->
+            val opens = !optionsOpen && opensOptions(event, controlsShown)
+            if (opens) optionsOpen = true
+            opens
+        }
         onDispose {
             stage.hide()
             player.removeAnalyticsListener(decoderWatch)
@@ -156,6 +166,13 @@ private fun Playback(
     LaunchedEffect(player) { reportWhilePlaying(app.api) { report(plan, player) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
+    // Back closes whatever is drawn over the picture first. Only a bare picture leaves the player.
+    BackHandler(enabled = controlsShown && !optionsOpen) { stage.hideControls() }
+    BackHandler(enabled = optionsOpen) {
+        optionsOpen = false
+        stage.focus()
+    }
+
     val position by positionOf(player)
     Box(Modifier.fillMaxSize()) {
         if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player)))
@@ -163,7 +180,20 @@ private fun Playback(
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { stage.focus() })
         }
         error?.let { Message(it) }
+        if (optionsOpen) {
+            PlayerOptions(item, choice, app.api.limitsFrameRate) { wanted ->
+                optionsOpen = false
+                if (wanted == choice) stage.focus() else restartWith(wanted)
+            }
+        }
     }
+}
+
+/** Menu opens the options at any time. Up opens them while the player's own controls are out of the way. */
+private fun opensOptions(event: KeyEvent, controlsShown: Boolean): Boolean {
+    val pressed = event.action == KeyEvent.ACTION_DOWN
+    val up = event.keyCode == KeyEvent.KEYCODE_DPAD_UP && !controlsShown
+    return pressed && (event.keyCode == KeyEvent.KEYCODE_MENU || up)
 }
 
 /**
@@ -210,6 +240,7 @@ private fun TitleOverlay(item: Item, summary: String) {
         Text(item.title, style = MaterialTheme.typography.headlineMedium)
         if (item.title != item.name) Text(item.name, color = Mist)
         Text(summary, color = Mist, style = MaterialTheme.typography.bodySmall)
+        Text(OPTIONS_HINT, color = Mist, style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -80,4 +80,15 @@ class FeaturesTest {
         assertEquals(0.5f, half.progress, 0.001f)
         assertEquals(0f, Item(id = "2").progress, 0.001f)
     }
+
+    @Test
+    fun `limits picked in the player reach the server as conditions and a bitrate`() {
+        assertEquals(emptyList<Pair<String, Int>>(), pictureLimits(TrackChoice()))
+        val limited = TrackChoice(maxHeight = 720, maxFrameRate = 30)
+        assertEquals(listOf("Width" to 1280, "VideoFramerate" to 30), pictureLimits(limited))
+        assertEquals(1, deviceProfile(setOf("h264"), setOf("aac"), limited).getValue("CodecProfiles").jsonArray.size)
+        assertEquals(0, deviceProfile(setOf("h264"), setOf("aac")).getValue("CodecProfiles").jsonArray.size)
+        assertEquals(5_000_000, bitrateFor(720))
+        assertEquals(bitrateFor(0), bitrateFor(2160))
+    }
 }

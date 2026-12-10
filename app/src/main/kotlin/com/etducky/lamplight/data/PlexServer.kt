@@ -42,6 +42,7 @@ class PlexServer(private val session: Session) : MediaServer {
     private val genreKeys = HashMap<String, Map<String, String>>()
 
     override val supportsFavorites = false
+    override val limitsFrameRate = false
     override val usesLinkCode = true
 
     override val streamHeaders: Map<String, String> get() = identity() + ("X-Plex-Token" to session.token)

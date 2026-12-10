@@ -171,7 +171,7 @@ fun plexStreamPlan(baseUrl: String, meta: PlexMeta, codecs: DeviceCodecs, choice
     val version = choice.version.toIntOrNull()?.takeIf { it in meta.media.indices } ?: 0
     val media = meta.media.getOrNull(version) ?: return null
     val part = media.parts.firstOrNull() ?: return null
-    val direct = canPlayDirectly(media, codecs)
+    val direct = canPlayDirectly(media, codecs) && fits(media, choice)
     val session = UUID.randomUUID().toString()
     return StreamPlan(
         itemId = meta.ratingKey,
@@ -192,6 +192,10 @@ private fun canPlayDirectly(media: PlexMedia, codecs: DeviceCodecs): Boolean =
         appCodec(media.videoCodec) in codecs.video &&
         appCodec(media.audioCodec) in codecs.audio
 
+/** A picture wider than the limit picked in the player has to be scaled down by the server. */
+private fun fits(media: PlexMedia, choice: TrackChoice): Boolean =
+    choice.maxHeight == 0 || (media.width ?: Int.MAX_VALUE) <= choice.maxWidth
+
 private fun appCodec(plexCodec: String?): String? = plexCodec?.lowercase()?.let { CODEC_NAMES[it] ?: it }
 
 private fun languageOf(part: PlexPart, streamId: Int): String? =
@@ -203,6 +207,11 @@ private fun sidecarSubtitle(baseUrl: String, stream: PlexStream): ExternalSubtit
     return ExternalSubtitle(baseUrl + key, mimeType, stream.languageTag, stream.displayTitle)
 }
 
+private const val PLEX_DEFAULT_HEIGHT = 1080
+private const val PLEX_WIDE = 16
+private const val PLEX_TALL = 9
+private const val BITS_PER_KILOBIT = 1000
+
 private fun transcodePath(ratingKey: String, session: String, choice: TrackChoice, version: Int): String {
     val parameters = buildMap {
         put("path", "/library/metadata/$ratingKey")
@@ -213,8 +222,9 @@ private fun transcodePath(ratingKey: String, session: String, choice: TrackChoic
         put("directStream", "1")
         put("fastSeek", "1")
         put("videoQuality", "100")
-        put("videoResolution", "1920x1080")
-        put("maxVideoBitrate", "20000")
+        val height = choice.maxHeight.takeIf { it > 0 } ?: PLEX_DEFAULT_HEIGHT
+        put("videoResolution", "${height * PLEX_WIDE / PLEX_TALL}x$height")
+        put("maxVideoBitrate", (bitrateFor(height) / BITS_PER_KILOBIT).toString())
         put("location", "lan")
         put("session", session)
         if (choice.audioIndex >= 0) put("audioStreamID", choice.audioIndex.toString())

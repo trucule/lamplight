@@ -1,6 +1,7 @@
 package com.etducky.lamplight.player
 
 import android.graphics.Color
+import android.view.KeyEvent
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -21,6 +22,9 @@ class VideoStage(private val view: PlayerView, private val front: View) {
     var showing by mutableStateOf(false)
         private set
 
+    /** Sees every remote button before the player does while a video is up. True means the button was used. */
+    var keys: ((KeyEvent) -> Boolean)? = null
+
     init {
         view.setShowSubtitleButton(true)
         view.setBackgroundColor(Color.BLACK)
@@ -38,7 +42,18 @@ class VideoStage(private val view: PlayerView, private val front: View) {
         focus()
     }
 
+    fun onKey(event: KeyEvent): Boolean = showing && keys?.invoke(event) == true
+
+    fun hideControls() = view.hideController()
+
+    /** Hands the remote to the interface, for a panel drawn over the video. */
+    fun yieldFocus() {
+        view.hideController()
+        front.requestFocus()
+    }
+
     fun hide() {
+        keys = null
         view.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?)
         view.player = null
         view.keepScreenOn = false

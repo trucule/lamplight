@@ -14,7 +14,9 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 - Home screen with Continue watching, Next up, Recently added and Libraries.
 - Poster cards show a check mark when watched and a bar for partly watched items.
 - One browse screen for every library and for server-wide search, with a search box and a row of filter chips: type, unwatched, favorites, genre, decade and sort.
-- Voice search through a Speak button on devices that have the Android speech recognizer (Google TV). The button is hidden where there is none (Fire OS).
+- Voice search through a microphone button beside each search box, on devices that have the Android speech recognizer (Google TV). Fire OS does not offer voice input to apps, and the button says so there.
+- Picture options during playback: resolution, frame rate and version. Press Menu, or press Up while the player's controls are hidden. The server converts the stream to fit.
+- Back closes the player's controls or options first, and leaves the video only from a bare picture.
 - Grids load more as you scroll and keep their place when you come back from a detail page.
 - Detail pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.
 - Series pages with seasons and episodes. When an episode ends, the next one starts after a 10 second countdown.

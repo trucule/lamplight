@@ -97,6 +97,7 @@ private fun DiscoverContent(seerr: SeerrClient, open: (String) -> Unit, onDiscon
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            VoiceButton(onHeard = { typed = it })
             AppTextField("Search for something to request", typed, Modifier.weight(1f)) { typed = it }
             PillButton(onClick = onDisconnect) { Text("Disconnect") }
         }
