@@ -18,6 +18,17 @@ android {
         versionName = "1.0"
     }
 
+    // Debug builds are signed with the key in the repository so each build can be installed over the
+    // last one. It is public and only suitable for testing. Store releases use a private key.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

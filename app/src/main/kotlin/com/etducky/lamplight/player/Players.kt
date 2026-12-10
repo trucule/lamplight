@@ -8,8 +8,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.MediaServer
@@ -27,7 +29,13 @@ fun buildPlayer(context: Context, headers: Map<String, String>): ExoPlayer {
         .setAllowCrossProtocolRedirects(true)
         .setDefaultRequestProperties(headers)
     val sources = DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context, http))
-    return ExoPlayer.Builder(context)
+    // Try a second decoder when the first one fails, and attempt video the device only partly claims to support.
+    val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+    val selector = DefaultTrackSelector(context).apply {
+        setParameters(buildUponParameters().setExceedRendererCapabilitiesIfNecessary(true))
+    }
+    return ExoPlayer.Builder(context, renderers)
+        .setTrackSelector(selector)
         .setMediaSourceFactory(sources)
         .setAudioAttributes(AudioAttributes.DEFAULT, true)
         .build()

@@ -1,5 +1,6 @@
 package com.etducky.lamplight.data
 
+import kotlinx.serialization.json.jsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -64,6 +65,13 @@ class FeaturesTest {
         val started = Item(id = "1", runTimeTicks = 50 * MINUTE_TICKS, userData = UserData(30 * MINUTE_TICKS))
         assertEquals("20 min left", started.timeLeft)
         assertEquals("50 min", started.copy(userData = null).timeLeft)
+    }
+
+    @Test
+    fun `claiming no codecs leaves nothing to play directly`() {
+        val none = deviceProfile(DeviceCodecs.NONE.video, DeviceCodecs.NONE.audio)
+        assertEquals(0, none.getValue("DirectPlayProfiles").jsonArray.size)
+        assertEquals(1, deviceProfile(setOf("h264"), setOf("aac")).getValue("DirectPlayProfiles").jsonArray.size)
     }
 
     @Test

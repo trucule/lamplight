@@ -31,11 +31,14 @@ fun deviceProfile(videoCodecs: Set<String>, audioCodecs: Set<String>): JsonObjec
     put("MaxStreamingBitrate", MAX_BITRATE)
     put("MaxStaticBitrate", MAX_BITRATE)
     putJsonArray("DirectPlayProfiles") {
-        addJsonObject {
-            put("Type", "Video")
-            put("Container", CONTAINERS)
-            put("VideoCodec", videoCodecs.joinToString(","))
-            put("AudioCodec", audioCodecs.joinToString(","))
+        // With no codecs to offer there is nothing the device can play directly, so the list stays empty.
+        if (videoCodecs.isNotEmpty()) {
+            addJsonObject {
+                put("Type", "Video")
+                put("Container", CONTAINERS)
+                put("VideoCodec", videoCodecs.joinToString(","))
+                put("AudioCodec", audioCodecs.joinToString(","))
+            }
         }
     }
     putJsonArray("TranscodingProfiles") {

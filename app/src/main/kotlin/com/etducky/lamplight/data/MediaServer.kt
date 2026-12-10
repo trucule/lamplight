@@ -8,7 +8,12 @@ enum class ServerKind(val label: String) {
 }
 
 /** What this device can decode or pass through, in the codec names Emby and Jellyfin use. */
-data class DeviceCodecs(val video: Set<String>, val audio: Set<String>)
+data class DeviceCodecs(val video: Set<String>, val audio: Set<String>) {
+    companion object {
+        /** Claims no decoders at all, which makes every server convert the stream to plain H.264 and AAC. */
+        val NONE = DeviceCodecs(emptySet(), emptySet())
+    }
+}
 
 enum class PlaybackEvent { START, PROGRESS, STOPPED }
 

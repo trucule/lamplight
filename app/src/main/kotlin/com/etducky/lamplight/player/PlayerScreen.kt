@@ -1,6 +1,7 @@
 package com.etducky.lamplight.player
 
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +16,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,14 +33,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.etducky.lamplight.data.DeviceCodecs
 import com.etducky.lamplight.data.ExternalSubtitle
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.PlaybackReport
@@ -76,10 +85,14 @@ fun PlayerScreen(
 ) {
     val app = app()
     val context = LocalContext.current
-    val load by rememberLoad(itemId) {
+    // Set when the original file turns out not to play here. The server is then asked to convert it.
+    var convert by rememberSaveable(itemId) { mutableStateOf(false) }
+    var startAt by rememberSaveable(itemId) { mutableLongStateOf(startTicks) }
+    val load by rememberLoad(itemId, convert) {
         coroutineScope {
+            val codecs = if (convert) DeviceCodecs.NONE else deviceCodecs(context)
             val item = async { app.api.item(itemId) }
-            val plan = async { app.api.playbackPlan(itemId, deviceCodecs(context), choice) }
+            val plan = async { app.api.playbackPlan(itemId, codecs, choice) }
             val loaded = item.await()
             PlayerData(loaded, plan.await(), app.api.introRange(loaded))
         }
@@ -89,13 +102,28 @@ fun PlayerScreen(
         when {
             data.plan == null -> Message("The server offered no playable stream.")
             ended -> UpNext(data.item, onPlayNext, onFinished)
-            else -> Playback(data.item, data.plan, data.intro, startTicks, onEnded = { ended = true })
+            else -> key(data.plan) {
+                Playback(data.item, data.plan, data.intro, startAt, onEnded = { ended = true }) { positionTicks ->
+                    if (!convert) {
+                        startAt = positionTicks
+                        convert = true
+                    }
+                }
+            }
         }
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
-private fun Playback(item: Item, plan: StreamPlan, intro: LongRange?, startTicks: Long, onEnded: () -> Unit) {
+private fun Playback(
+    item: Item,
+    plan: StreamPlan,
+    intro: LongRange?,
+    startTicks: Long,
+    onEnded: () -> Unit,
+    onNeedsConversion: (positionTicks: Long) -> Unit,
+) {
     val app = app()
     val context = LocalContext.current
     val player = remember {
@@ -107,7 +135,11 @@ private fun Playback(item: Item, plan: StreamPlan, intro: LongRange?, startTicks
     var controlsShown by remember { mutableStateOf(false) }
 
     DisposableEffect(player) {
-        val listener = playerListener(onEnded = onEnded, onError = { error = it })
+        // A problem with the original file is answered by switching to a converted stream at the same
+        // position. A problem with a converted stream has no further fallback, so it is shown.
+        val listener = playerListener(onEnded = onEnded) { problem ->
+            if (plan.isTranscode) error = problem else onNeedsConversion(player.currentPosition * TICKS_PER_MS)
+        }
         player.addListener(listener)
         onDispose {
             app.reportStopped(report(plan, player))
@@ -125,7 +157,7 @@ private fun Playback(item: Item, plan: StreamPlan, intro: LongRange?, startTicks
             factory = { playerView(it, player, onControls = { shown -> controlsShown = shown }).also { made -> view = made } },
             modifier = Modifier.fillMaxSize(),
         )
-        if (controlsShown) TitleOverlay(item)
+        if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat))
         if (intro != null && position in intro) {
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { view?.requestFocus() })
         }
@@ -133,15 +165,23 @@ private fun Playback(item: Item, plan: StreamPlan, intro: LongRange?, startTicks
     }
 }
 
-/** With the controls up, the top of the screen says what is playing. */
+/** One line on how the stream is being played, for telling a decoding problem from a server one. */
+private fun streamSummary(plan: StreamPlan, video: Format?): String {
+    val source = if (plan.isTranscode) "Converted by the server" else "Original file"
+    val picture = video?.let { "${it.codecs ?: it.sampleMimeType.orEmpty()}  ${it.width}x${it.height}" } ?: "no video playing"
+    return "$source     $picture"
+}
+
+/** With the controls up, the top of the screen says what is playing and how. */
 @Composable
-private fun TitleOverlay(item: Item) {
+private fun TitleOverlay(item: Item, summary: String) {
     Column(
         modifier = Modifier.fillMaxWidth().background(TOP_SCRIM).padding(horizontal = 48.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(item.title, style = MaterialTheme.typography.headlineMedium)
         if (item.title != item.name) Text(item.name, color = Mist)
+        Text(summary, color = Mist, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -221,14 +261,24 @@ private fun report(plan: StreamPlan, player: Player) = PlaybackReport(
     runTimeTicks = plan.durationTicks,
 )
 
-private fun playerListener(onEnded: () -> Unit, onError: (String) -> Unit) = object : Player.Listener {
+private fun playerListener(onEnded: () -> Unit, onProblem: (String) -> Unit) = object : Player.Listener {
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_ENDED) onEnded()
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        onError("Playback failed: ${error.errorCodeName}")
+        onProblem("Playback failed: ${error.errorCodeName}")
     }
+
+    /** Sound with no picture is a failure too, even though the player itself reports no error. */
+    override fun onTracksChanged(tracks: Tracks) {
+        if (hasVideoThatIsNotPlaying(tracks)) onProblem("This device could not show the video in this stream.")
+    }
+}
+
+private fun hasVideoThatIsNotPlaying(tracks: Tracks): Boolean {
+    val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+    return video.isNotEmpty() && video.none { it.isSelected }
 }
 
 private fun mediaItem(plan: StreamPlan): MediaItem =
