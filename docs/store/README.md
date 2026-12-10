@@ -34,7 +34,7 @@ keytool -genkeypair -v -keystore lamplight-upload.jks -alias lamplight -keyalg R
 
 Then add three secrets under the repository's Settings, Secrets and variables, Actions:
 
-- `STORE_KEYSTORE_BASE64`: the key file as base64. In PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("lamplight-upload.jks"))`
+- `STORE_KEYSTORE_BASE64`: the key file as base64. In PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\lamplight-upload.jks")) | Set-Clipboard`, then paste. The full path matters, because PowerShell hands relative paths to .NET from the home folder.
 - `STORE_PASSWORD`: the password you chose
 - `STORE_KEY_ALIAS`: `lamplight`
 
