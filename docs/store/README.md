@@ -16,8 +16,11 @@ Everything the two stores ask for, and where it is in this repository.
 Screenshots have to come from a real device, at 1920 x 1080. Both stores want at least three for TV. With the app open on a screen worth showing:
 
 ```
-adb exec-out screencap -p > home.png
+adb shell screencap -p /sdcard/home.png
+adb pull /sdcard/home.png
 ```
+
+Do not redirect `adb exec-out screencap` to a file in PowerShell. PowerShell rewrites the image data and the file will not open.
 
 Use the home screen, a title's page, the library with filters, and Discover. Do not capture posters or stills of real films and shows for the listing. Store reviewers reject listings that show content the publisher has no rights to. A library of your own videos or public domain films is safe.
 

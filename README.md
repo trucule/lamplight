@@ -4,6 +4,19 @@ A small Android TV client for Emby, Jellyfin and Plex servers. One Kotlin app ru
 
 This is an independent project. It is not affiliated with or endorsed by Emby, Jellyfin or Plex.
 
+
+## Screenshots
+
+| Home | Discover |
+| --- | --- |
+| ![Home screen](docs/screenshots/home.png) | ![Discover screen](docs/screenshots/discover.png) |
+
+| Sign in | Profiles and playback defaults |
+| --- | --- |
+| ![Sign-in screen](docs/screenshots/sign-in.png) | ![Profiles screen](docs/screenshots/profiles.png) |
+
+The account and server names in these pictures are placeholders.
+
 ## What it does
 
 - Choose Emby, Jellyfin or Plex on the sign-in screen. Emby and Jellyfin sign in with a server address, username and password. Plex signs in with a code you enter at plex.tv/link, then lists every server the account can use, its own and those friends share with it.
