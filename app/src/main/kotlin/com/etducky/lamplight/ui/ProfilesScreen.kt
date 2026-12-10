@@ -52,8 +52,13 @@ fun ProfilesScreen(onSwitched: () -> Unit, onAdd: () -> Unit, onSignedOut: () ->
             }
         }
         TrackDefaultPickers(session)
+        Text(PRIVACY_NOTE, color = Mist, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** Televisions have no browser to open a link in, so the address is shown to be read. */
+private const val PRIVACY_NOTE =
+    "Lamplight collects no data. Privacy policy: github.com/trucule/lamplight/blob/main/PRIVACY.md"
 
 /**
  * The languages to start every title in, on every server. They replace the track a file or server
