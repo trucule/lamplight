@@ -4,3 +4,6 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+
+# Private signing keys never belong in the repository.
+*.jks

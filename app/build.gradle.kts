@@ -14,13 +14,24 @@ android {
         applicationId = "com.etducky.lamplight"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        // Stores refuse an upload whose number is not higher than the last, so store builds count up by themselves.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
     }
 
-    // Debug builds are signed with the key in the repository so each build can be installed over the
-    // last one. It is public and only suitable for testing. Store releases use a private key.
+    // Test builds are signed with the key in the repository so each build can be installed over the
+    // last one. It is public and only suitable for testing. Store builds are signed with a private
+    // key that is handed to the build through the environment and never stored in the repository.
+    val storeKey = System.getenv("STORE_KEYSTORE")?.takeIf { it.isNotEmpty() }
     signingConfigs {
+        if (storeKey != null) {
+            create("store") {
+                storeFile = file(storeKey)
+                storePassword = System.getenv("STORE_PASSWORD")
+                keyAlias = System.getenv("STORE_KEY_ALIAS")
+                keyPassword = System.getenv("STORE_KEY_PASSWORD") ?: System.getenv("STORE_PASSWORD")
+            }
+        }
         getByName("debug") {
             storeFile = rootProject.file("debug.keystore")
             storePassword = "android"
@@ -34,7 +45,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (storeKey != null) "store" else "debug")
         }
     }
 
