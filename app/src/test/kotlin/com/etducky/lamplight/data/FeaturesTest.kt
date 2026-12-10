@@ -55,6 +55,9 @@ class FeaturesTest {
         assertEquals("jpn", plan.audioLanguage)
         assertEquals("eng", plan.subtitleLanguage)
         assertNull(planStream("http://x/emby", "7", PlaybackInfo(listOf(source)))!!.audioLanguage)
+        // The second audio stream is at position 1, whatever its index in the file.
+        assertEquals(1, plan.audioOrdinal)
+        assertEquals(-1, planStream("http://x/emby", "7", PlaybackInfo(listOf(source)))!!.audioOrdinal)
     }
 
     @Test

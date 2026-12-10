@@ -184,6 +184,7 @@ fun plexStreamPlan(baseUrl: String, meta: PlexMeta, codecs: DeviceCodecs, choice
         audioLanguage = languageOf(part, choice.audioIndex),
         subtitleLanguage = languageOf(part, choice.subtitleIndex),
         subtitlesOff = choice.subtitleIndex == SUBTITLES_OFF,
+        audioOrdinal = part.streams.filter { it.streamType == AUDIO_STREAM }.indexOfFirst { it.id == choice.audioIndex },
         durationTicks = meta.duration?.times(TICKS_PER_MS),
     )
 }

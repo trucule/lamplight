@@ -171,7 +171,13 @@ val Item.title: String
     get() = if (isEpisode) listOfNotNull(seriesName, episodeCode).joinToString(" ").ifEmpty { name } else name
 
 @Serializable
-data class PlaybackInfoRequest(val deviceProfile: JsonObject)
+data class PlaybackInfoRequest(
+    val deviceProfile: JsonObject,
+    /** Newer servers read the picked streams from the body. Older ones read them from the address. Both are sent. */
+    val audioStreamIndex: Int? = null,
+    val subtitleStreamIndex: Int? = null,
+    val mediaSourceId: String? = null,
+)
 
 @Serializable
 data class PlaybackInfo(val mediaSources: List<MediaSource> = emptyList(), val playSessionId: String? = null)

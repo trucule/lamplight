@@ -150,7 +150,9 @@ private fun Playback(
             if (plan.isTranscode) error = problem else restartWith(choice.copy(convert = true))
         }
         val decoderWatch = decoderListener { decoder = it }
+        val audioPick = audioPicker(player, plan.audioOrdinal)
         player.addListener(listener)
+        player.addListener(audioPick)
         player.addAnalyticsListener(decoderWatch)
         stage.show(player) { shown -> controlsShown = shown }
         stage.keys = { event ->
@@ -161,6 +163,7 @@ private fun Playback(
         onDispose {
             stage.hide()
             player.removeAnalyticsListener(decoderWatch)
+            player.removeListener(audioPick)
             app.reportStopped(report(plan, player))
             app.browseCache.markStale()
             player.removeListener(listener)

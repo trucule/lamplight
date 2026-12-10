@@ -182,10 +182,13 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
             parameter("AutoOpenLiveStream", true)
             parameter("AudioStreamIndex", choice.audioIndex.takeIf { it >= 0 })
             // The server reads -1 as no subtitles, and a missing value as its own pick.
-            parameter("SubtitleStreamIndex", choice.subtitleIndex.takeIf { it >= 0 || it == SUBTITLES_OFF }?.coerceAtLeast(-1))
-            parameter("MediaSourceId", choice.version.ifEmpty { null })
+            val subtitle = choice.subtitleIndex.takeIf { it >= 0 || it == SUBTITLES_OFF }?.coerceAtLeast(-1)
+            val audio = choice.audioIndex.takeIf { it >= 0 }
+            val version = choice.version.ifEmpty { null }
+            parameter("SubtitleStreamIndex", subtitle)
+            parameter("MediaSourceId", version)
             parameter("MaxStreamingBitrate", bitrateFor(choice.maxHeight))
-            jsonBody(PlaybackInfoRequest(deviceProfile(codecs.video, codecs.audio, choice)))
+            jsonBody(PlaybackInfoRequest(deviceProfile(codecs.video, codecs.audio, choice), audio, subtitle, version))
         }.body()
         return planStream(session.serverUrl, itemId, info, choice)
     }

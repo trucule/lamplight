@@ -15,6 +15,12 @@ data class StreamPlan(
     val subtitleLanguage: String? = null,
     val durationTicks: Long? = null,
     val subtitlesOff: Boolean = false,
+    /**
+     * Where the picked audio stream sits among the file's audio streams, counting from 0, or -1 when
+     * none was picked. The player picks by position, because two streams can share a language and a
+     * file can leave the language out.
+     */
+    val audioOrdinal: Int = -1,
 ) {
     val playMethod: String get() = if (isTranscode) "Transcode" else "DirectStream"
 }
@@ -51,6 +57,7 @@ fun planStream(
             audioLanguage = languageOf(source, choice.audioIndex),
             subtitleLanguage = languageOf(source, choice.subtitleIndex),
             subtitlesOff = choice.subtitleIndex == SUBTITLES_OFF,
+            audioOrdinal = source.mediaStreams.filter { it.type == "Audio" }.indexOfFirst { it.index == choice.audioIndex },
         )
     }
 }

@@ -4,7 +4,10 @@ import android.content.Context
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -51,6 +54,24 @@ fun playerView(context: Context, player: Player, onControls: (Boolean) -> Unit =
     isFocusable = true
     isFocusableInTouchMode = true
     post { requestFocus() }
+}
+
+/**
+ * Switches to the audio stream at [ordinal] among the file's audio streams once the player has read
+ * them. It acts once, so a later pick from the player's own audio menu is left alone. A stream with
+ * a single audio track, such as one the server converted, already carries the picked audio.
+ */
+fun audioPicker(player: Player, ordinal: Int) = object : Player.Listener {
+    private var done = false
+
+    override fun onTracksChanged(tracks: Tracks) {
+        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        val wanted = audio.getOrNull(ordinal)?.takeIf { !done && audio.size > 1 } ?: return
+        done = true
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(wanted.mediaTrackGroup, 0))
+            .build()
+    }
 }
 
 /** Reports the start, then a progress update every few seconds until the caller is cancelled. */
