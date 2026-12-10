@@ -6,11 +6,14 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Back is handled the way it was before Android 16 made the new callback the default, so the
+         player keeps closing its controls and options first. -->
     <!-- Cleartext is allowed because Emby servers on a home network usually run over plain http. -->
     <application
         android:name=".LamplightApp"
         android:allowBackup="false"
         android:banner="@drawable/banner"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"

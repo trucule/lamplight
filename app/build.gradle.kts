@@ -8,12 +8,12 @@ plugins {
 
 android {
     namespace = "com.etducky.lamplight"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.etducky.lamplight"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Stores refuse an upload whose number is not higher than the last, so store builds count up by themselves.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
