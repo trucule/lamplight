@@ -28,6 +28,17 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 
 Not included: scheduling recordings, scrolling the guide past three hours, browsing music by artist or playlist, music that keeps playing after you leave the app, photos, Plex live TV, Plex Home user switching, and Emby Connect sign-in.
 
+## Connecting a requests server
+
+Discover needs a Seerr server (the successor to Overseerr and Jellyseerr). Open Discover from Home and fill in:
+
+- **Requests address**: where you open Seerr in a browser, for example `requests.example.com`. An address with no port is treated as https.
+- **Username and password**: the same Emby or Jellyfin account you use to sign in to Seerr. Lamplight sends them to Seerr once and keeps only the session it gets back, which lasts about 30 days.
+
+With a Plex profile there is no username or password. Lamplight signs in to Seerr with your Plex account.
+
+Local Seerr accounts (email and password) and API keys are not supported. Disconnect, on the Discover screen, forgets the session.
+
 ## What differs by server
 
 | | Emby | Jellyfin | Plex |
