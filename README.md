@@ -16,6 +16,7 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 - One browse screen for every library and for server-wide search, with a search box and a row of filter chips: type, unwatched, favorites, genre, decade and sort.
 - Voice search through a microphone button beside each search box, on devices that have the Android speech recognizer (Google TV). Fire OS does not offer voice input to apps, and the button says so there.
 - Picture options during playback: resolution, frame rate and version. Press Menu, or press Up while the player's controls are hidden. The server converts the stream to fit.
+- Default audio and subtitle languages, set on the Profiles screen, replace the track a file or server marks as default. The audio track can also be changed during playback from the same options panel.
 - Back closes the player's controls or options first, and leaves the video only from a bare picture.
 - Grids load more as you scroll and keep their place when you come back from a detail page.
 - Detail pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.

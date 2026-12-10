@@ -53,6 +53,8 @@ import com.etducky.lamplight.data.PlaybackReport
 import com.etducky.lamplight.data.StreamPlan
 import com.etducky.lamplight.data.TICKS_PER_MS
 import com.etducky.lamplight.data.TrackChoice
+import com.etducky.lamplight.data.streamsOf
+import com.etducky.lamplight.data.withDefaults
 import com.etducky.lamplight.data.title
 import com.etducky.lamplight.ui.Ink
 import com.etducky.lamplight.ui.Load
@@ -70,11 +72,11 @@ import kotlinx.coroutines.delay
 private const val POSITION_POLL_MS = 500L
 private const val COUNTDOWN_SECONDS = 10
 private const val ONE_SECOND_MS = 1000L
-private const val OPTIONS_HINT = "Resolution and frame rate: press Menu, or press Up once these controls have gone."
+private const val OPTIONS_HINT = "Audio track, resolution and frame rate: press Menu, or press Up once these controls have gone."
 
 private val TOP_SCRIM = Brush.verticalGradient(listOf(Ink.copy(alpha = 0.85f), Color.Transparent))
 
-private data class PlayerData(val item: Item, val plan: StreamPlan?, val intro: LongRange?)
+private data class PlayerData(val item: Item, val plan: StreamPlan?, val intro: LongRange?, val choice: TrackChoice)
 
 /** Plays a movie, episode, recording or live channel. Episodes roll on to the next one. */
 @Composable
@@ -94,10 +96,12 @@ fun PlayerScreen(
     val load by rememberLoad(itemId, picked) {
         coroutineScope {
             val codecs = if (picked.convert) DeviceCodecs.NONE else deviceCodecs(context)
-            val item = async { app.api.item(itemId) }
-            val plan = async { app.api.playbackPlan(itemId, codecs, picked) }
-            val loaded = item.await()
-            PlayerData(loaded, plan.await(), app.api.introRange(loaded))
+            val loaded = app.api.item(itemId)
+            // Streams not picked by hand follow the viewer's default languages before the server is asked.
+            val wanted = picked.withDefaults(loaded.streamsOf(picked.version), app.session.trackDefaults)
+            val plan = async { app.api.playbackPlan(itemId, codecs, wanted) }
+            val intro = async { app.api.introRange(loaded) }
+            PlayerData(loaded, plan.await(), intro.await(), wanted)
         }
     }
     LoadView(load) { data ->
@@ -106,7 +110,7 @@ fun PlayerScreen(
             data.plan == null -> Message("The server offered no playable stream.")
             ended -> UpNext(data.item, onPlayNext, onFinished)
             else -> key(data.plan) {
-                Playback(data.item, data.plan, data.intro, startAt, picked, onEnded = { ended = true }) { wanted, positionTicks ->
+                Playback(data.item, data.plan, data.intro, startAt, data.choice, onEnded = { ended = true }) { wanted, positionTicks ->
                     startAt = positionTicks
                     picked = wanted
                 }
@@ -263,6 +267,7 @@ private fun ExoPlayer.start(plan: StreamPlan, startTicks: Long) {
     trackSelectionParameters = trackSelectionParameters.buildUpon()
         .setPreferredAudioLanguage(plan.audioLanguage)
         .setPreferredTextLanguage(plan.subtitleLanguage)
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, plan.subtitlesOff)
         .build()
     setMediaItem(mediaItem(plan), startTicks / TICKS_PER_MS)
     playWhenReady = true

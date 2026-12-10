@@ -183,6 +183,7 @@ fun plexStreamPlan(baseUrl: String, meta: PlexMeta, codecs: DeviceCodecs, choice
         subtitles = part.streams.mapNotNull { sidecarSubtitle(baseUrl, it) },
         audioLanguage = languageOf(part, choice.audioIndex),
         subtitleLanguage = languageOf(part, choice.subtitleIndex),
+        subtitlesOff = choice.subtitleIndex == SUBTITLES_OFF,
         durationTicks = meta.duration?.times(TICKS_PER_MS),
     )
 }

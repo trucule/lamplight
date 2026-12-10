@@ -123,6 +123,12 @@ data class TrackChoice(
     val maxWidth: Int get() = maxHeight * WIDE_NUMERATOR / WIDE_DENOMINATOR
 }
 
+/** A stream index that leaves the pick to the server. */
+const val SERVER_PICKS = -1
+
+/** A subtitle index that asks for no subtitles at all. */
+const val SUBTITLES_OFF = -2
+
 private const val WIDE_NUMERATOR = 16
 private const val WIDE_DENOMINATOR = 9
 private const val FULL_BITRATE = 120_000_000

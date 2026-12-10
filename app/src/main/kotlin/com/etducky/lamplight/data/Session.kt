@@ -37,6 +37,13 @@ class Session(context: Context) {
         set(value) = write("seerrCookie", value)
 
     /** The saved order of the buttons along the top of Home, as entry keys. */
+    var trackDefaults: TrackDefaults
+        get() = TrackDefaults(read("audioDefault"), read("subtitleDefault"))
+        set(value) {
+            write("audioDefault", value.audio)
+            write("subtitleDefault", value.subtitles)
+        }
+
     var menuOrder: List<String>
         get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
         set(value) = write("menuOrder", value.joinToString("\n"))

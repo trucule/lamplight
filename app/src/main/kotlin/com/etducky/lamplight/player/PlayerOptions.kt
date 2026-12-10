@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -23,6 +25,7 @@ import com.etducky.lamplight.data.FRAME_RATE_LIMITS
 import com.etducky.lamplight.data.HEIGHT_LIMITS
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.TrackChoice
+import com.etducky.lamplight.data.streamsOf
 import com.etducky.lamplight.ui.Ink
 import com.etducky.lamplight.ui.Mist
 import com.etducky.lamplight.ui.ToggleChip
@@ -30,8 +33,8 @@ import com.etducky.lamplight.ui.ToggleChip
 private const val PANEL_ALPHA = 0.94f
 
 /**
- * Picture options shown over the video: which version of the title, and limits on its resolution
- * and frame rate. Picking the option already in effect just closes the panel.
+ * Options shown over the video: the audio track, which version of the title, and limits on its
+ * resolution and frame rate. Picking the option already in effect just closes the panel.
  */
 @Composable
 fun PlayerOptions(item: Item, choice: TrackChoice, frameRates: Boolean, onPick: (TrackChoice) -> Unit) {
@@ -44,10 +47,14 @@ fun PlayerOptions(item: Item, choice: TrackChoice, frameRates: Boolean, onPick: 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
         Column(
             modifier = Modifier.width(460.dp).fillMaxHeight().background(Ink.copy(alpha = PANEL_ALPHA)).padding(32.dp)
-                .focusRequester(first),
+                .focusRequester(first).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text("Picture", style = MaterialTheme.typography.headlineSmall)
+            Text("Options", style = MaterialTheme.typography.headlineSmall)
+            val audio = item.streamsOf(choice.version).filter { it.type == "Audio" }
+            if (audio.size > 1) {
+                OptionColumn("Audio", audio.map { it.label to it.index }, choice.audioIndex) { onPick(choice.copy(audioIndex = it)) }
+            }
             OptionRow("Resolution", limitChoices(HEIGHT_LIMITS, "p"), choice.maxHeight) { onPick(choice.copy(maxHeight = it)) }
             if (frameRates) {
                 OptionRow("Frame rate", limitChoices(FRAME_RATE_LIMITS, " fps"), choice.maxFrameRate) {
@@ -60,7 +67,7 @@ fun PlayerOptions(item: Item, choice: TrackChoice, frameRates: Boolean, onPick: 
                     onPick(TrackChoice(version = it, maxHeight = choice.maxHeight, maxFrameRate = choice.maxFrameRate))
                 }
             }
-            Text("A lower resolution or frame rate is made by the server, so the picture restarts for a moment.", color = Mist)
+            Text("The picture restarts for a moment after a change. Default languages are set on the Profiles screen.", color = Mist)
         }
     }
 }

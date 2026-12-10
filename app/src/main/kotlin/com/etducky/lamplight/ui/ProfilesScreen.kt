@@ -7,11 +7,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.etducky.lamplight.data.LANGUAGES
+import com.etducky.lamplight.data.NO_SUBTITLES
+import com.etducky.lamplight.data.Session
+import com.etducky.lamplight.data.TrackDefaults
 
 /**
  * Switches between sign-ins on this device without typing a password again. Each one is a user on
@@ -42,6 +50,30 @@ fun ProfilesScreen(onSwitched: () -> Unit, onAdd: () -> Unit, onSignedOut: () ->
                     onSignedOut()
                 }) { Text("Sign out ${session.activeName}") }
             }
+        }
+        TrackDefaultPickers(session)
+    }
+}
+
+/**
+ * The languages to start every title in, on every server. They replace the track a file or server
+ * marks as its default. A track picked by hand for one title still wins.
+ */
+@Composable
+private fun TrackDefaultPickers(session: Session) {
+    var defaults by remember { mutableStateOf(session.trackDefaults) }
+    val save = { changed: TrackDefaults ->
+        session.trackDefaults = changed
+        defaults = changed
+    }
+    val languages = LANGUAGES.map { it.name to it.name }
+    Text("Playback defaults", color = Mist)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PickerChip("Audio", defaults.audio.ifEmpty { null }, "Server's choice", languages) {
+            save(defaults.copy(audio = it.orEmpty()))
+        }
+        PickerChip("Subtitles", defaults.subtitles.ifEmpty { null }, "Server's choice", listOf(NO_SUBTITLES to NO_SUBTITLES) + languages) {
+            save(defaults.copy(subtitles = it.orEmpty()))
         }
     }
 }

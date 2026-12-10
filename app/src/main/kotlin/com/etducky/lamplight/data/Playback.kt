@@ -14,6 +14,7 @@ data class StreamPlan(
     val audioLanguage: String? = null,
     val subtitleLanguage: String? = null,
     val durationTicks: Long? = null,
+    val subtitlesOff: Boolean = false,
 ) {
     val playMethod: String get() = if (isTranscode) "Transcode" else "DirectStream"
 }
@@ -49,6 +50,7 @@ fun planStream(
             subtitles = externalSubtitles(baseUrl, source),
             audioLanguage = languageOf(source, choice.audioIndex),
             subtitleLanguage = languageOf(source, choice.subtitleIndex),
+            subtitlesOff = choice.subtitleIndex == SUBTITLES_OFF,
         )
     }
 }

@@ -91,4 +91,19 @@ class FeaturesTest {
         assertEquals(5_000_000, bitrateFor(720))
         assertEquals(bitrateFor(0), bitrateFor(2160))
     }
+
+    @Test
+    fun `default languages fill in only the streams nobody picked`() {
+        val streams = listOf(
+            MediaStream(index = 1, type = "Audio", language = "ita"),
+            MediaStream(index = 2, type = "Audio", language = "ENG"),
+            MediaStream(index = 3, type = "Subtitle", language = "en-US"),
+        )
+        val english = TrackDefaults(audio = "English", subtitles = "English")
+        assertEquals(TrackChoice(audioIndex = 2, subtitleIndex = 3), TrackChoice().withDefaults(streams, english))
+        assertEquals(1, TrackChoice(audioIndex = 1).withDefaults(streams, english).audioIndex)
+        assertEquals(SUBTITLES_OFF, TrackChoice().withDefaults(streams, TrackDefaults(subtitles = NO_SUBTITLES)).subtitleIndex)
+        assertEquals(TrackChoice(), TrackChoice().withDefaults(streams, TrackDefaults(audio = "Korean")))
+        assertEquals(TrackChoice(), TrackChoice().withDefaults(streams, TrackDefaults()))
+    }
 }

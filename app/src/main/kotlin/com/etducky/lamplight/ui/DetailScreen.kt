@@ -28,12 +28,14 @@ import androidx.tv.material3.Text
 import com.etducky.lamplight.data.MediaServer
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.MediaStream
+import com.etducky.lamplight.data.SERVER_PICKS
 import com.etducky.lamplight.data.TrackChoice
 import com.etducky.lamplight.data.UserData
 import com.etducky.lamplight.data.episodeCode
 import com.etducky.lamplight.data.facts
 import com.etducky.lamplight.data.formatTicks
 import com.etducky.lamplight.data.resumeTicks
+import com.etducky.lamplight.data.streamsOf
 import com.etducky.lamplight.data.timeLeft
 import com.etducky.lamplight.data.title
 import kotlinx.coroutines.async
@@ -125,24 +127,18 @@ private fun PlayButtons(item: Item, choice: TrackChoice, open: (String) -> Unit)
 /** Shown only when there is something to choose. The choice also applies when the server transcodes. */
 @Composable
 private fun TrackPickers(item: Item, choice: TrackChoice, onChange: (TrackChoice) -> Unit) {
-    val streams = streamsOf(item, choice.version)
+    val streams = item.streamsOf(choice.version)
     val audio = streams.filter { it.type == "Audio" }
     val subtitles = streams.filter { it.type == "Subtitle" }
     if (audio.size > 1) TrackPicker("Audio", audio, choice.audioIndex) { onChange(choice.copy(audioIndex = it)) }
     TrackPicker("Subtitles", subtitles, choice.subtitleIndex) { onChange(choice.copy(subtitleIndex = it)) }
 }
 
-/** The streams of the chosen version, or of the item itself when it has only one. */
-private fun streamsOf(item: Item, version: String): List<MediaStream> {
-    val source = item.mediaSources.firstOrNull { it.id == version } ?: item.mediaSources.firstOrNull()
-    return source?.mediaStreams?.takeIf { it.isNotEmpty() } ?: item.mediaStreams
-}
-
 @Composable
 private fun TrackPicker(label: String, streams: List<MediaStream>, chosen: Int, onPick: (Int) -> Unit) {
     if (streams.isEmpty()) return
     val current = streams.firstOrNull { it.index == chosen }?.label
-    PickerChip(label, current, "Default", streams.map { it.label to it.index }) { onPick(it ?: -1) }
+    PickerChip(label, current, "Default", streams.map { it.label to it.index }) { onPick(it ?: SERVER_PICKS) }
 }
 
 @Composable
