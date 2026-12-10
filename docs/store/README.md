@@ -13,7 +13,9 @@ Everything the two stores ask for, and where it is in this repository.
 | Background, 1920 x 1080 (Amazon Fire TV, optional) | `fire-tv-background-1920x1080.png` |
 | Privacy policy | `https://github.com/trucule/lamplight/blob/main/PRIVACY.md` |
 
-Screenshots have to come from a real device, at 1920 x 1080. Both stores want at least three for TV. With the app open on a screen worth showing:
+Five screenshots for the listings are in `screenshots/`, at 1920 x 1080. They are real captures of the app in which the film and show artwork, titles and descriptions were replaced with original placeholder art and invented names, and the account and server names with placeholders. The layout and controls are unchanged.
+
+New screenshots have to come from a real device, at 1920 x 1080. Both stores want at least three for TV. With the app open on a screen worth showing:
 
 ```
 adb shell screencap -p /sdcard/home.png
