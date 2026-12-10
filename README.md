@@ -15,6 +15,10 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 | --- | --- |
 | ![Sign-in screen](docs/screenshots/sign-in.png) | ![Profiles screen](docs/screenshots/profiles.png) |
 
+| A title's page |
+| --- |
+| ![Detail screen](docs/screenshots/detail.png) |
+
 The account and server names in these pictures are placeholders.
 
 ## What it does
