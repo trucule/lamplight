@@ -34,7 +34,7 @@ class PlexTest {
         assertEquals(10 * 600_000_000L, item.resumeTicks)
         assertEquals("/library/metadata/4/thumb/1", item.art?.poster)
         assertEquals("/library/metadata/501/thumb/1", item.art?.wide)
-        assertEquals(listOf("Audio", "Subtitle"), item.mediaStreams.map { it.type })
+        assertEquals(listOf("Video", "Audio", "Subtitle"), item.mediaStreams.map { it.type })
         assertEquals(60_000L..120_000L, introRange(item.chapters))
     }
 

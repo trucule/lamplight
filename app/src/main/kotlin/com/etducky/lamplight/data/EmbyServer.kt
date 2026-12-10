@@ -25,6 +25,7 @@ const val CLIENT_NAME = "Lamplight"
 const val CLIENT_VERSION = "1.0"
 private const val ROW_LIMIT = 16
 private const val GUIDE_LIMIT = 2000
+private const val SHELF_LIMIT = 3
 private const val POSTER_HEIGHT_PX = 480
 private const val SQUARE_HEIGHT_PX = 320
 private const val WIDE_HEIGHT_PX = 320
@@ -40,6 +41,13 @@ val embyJson = Json {
     encodeDefaults = true
     namingStrategy = JsonNamingStrategy { _, _, name -> name.replaceFirstChar { it.uppercase() } }
 }
+
+@Serializable
+private data class Recommendation(
+    val baselineItemName: String? = null,
+    val recommendationType: String = "",
+    val items: List<Item> = emptyList(),
+)
 
 @Serializable
 private data class MediaSegments(val items: List<MediaSegment> = emptyList())
@@ -106,6 +114,24 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
         parameter("Limit", limit)
     }
 
+    /** The server groups its suggestions by what they are based on. Each group becomes one row. */
+    override suspend fun recommendations(): List<Shelf> {
+        val groups: List<Recommendation> = client.get {
+            emby("/Movies/Recommendations")
+            parameter("CategoryLimit", SHELF_LIMIT)
+            parameter("ItemLimit", ROW_LIMIT)
+        }.body()
+        return groups.filter { it.items.isNotEmpty() }.map { Shelf(shelfTitle(it), it.items) }
+    }
+
+    private fun shelfTitle(group: Recommendation): String {
+        val basis = group.baselineItemName ?: return "Recommended"
+        return if (group.recommendationType.startsWith("Similar")) "Because you watched $basis" else "Related to $basis"
+    }
+
+    override suspend fun similar(itemId: String): List<Item> =
+        page("/Items/$itemId/Similar") { parameter("Limit", ROW_LIMIT) }.items
+
     override suspend fun genres(parentId: String?): List<String> =
         page("/Genres") { parameter("ParentId", parentId) }.items.map { it.name }
 
@@ -153,6 +179,7 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
             parameter("AutoOpenLiveStream", true)
             parameter("AudioStreamIndex", choice.audioIndex.takeIf { it >= 0 })
             parameter("SubtitleStreamIndex", choice.subtitleIndex.takeIf { it >= 0 })
+            parameter("MediaSourceId", choice.version.ifEmpty { null })
             jsonBody(PlaybackInfoRequest(deviceProfile(codecs.video, codecs.audio)))
         }.body()
         return planStream(session.serverUrl, itemId, info, choice)

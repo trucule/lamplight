@@ -16,6 +16,9 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 - Grids load more as you scroll and keep their place when you come back from a detail page.
 - Detail pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.
 - Series pages with seasons and episodes. When an episode ends, the next one starts after a 10 second countdown.
+- A version picker when the server holds a title more than once, for example in 4K and in 1080p.
+- Suggestions drawn only from your library: rows on Home based on what you watched, and "More like this" on each title's page.
+- Discover: connect a Seerr requests server to see what is popular, watch what is already on your server, and request the rest. Requested titles appear in the rest of the app only once they have arrived.
 - Skip intro button while the intro plays, on servers that have intro markers.
 - Live TV: recordings, and a guide with one row per channel covering the next three hours.
 - Music: album grids with the same search and filters, album pages, and album playback that carries on while you browse, with a mini player along the bottom.
@@ -52,9 +55,9 @@ Jellyfin support targets 10.9 and later. Requests use the `Authorization: MediaB
 
 1. Install Android Studio and open this folder.
 2. Let Gradle sync. Accept any SDK downloads it asks for.
-3. Run `./gradlew assembleDebug`.
+3. Run `./gradlew assembleRelease`.
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The APK is written to `app/build/outputs/apk/release/app-release.apk`. It is signed with the test key in this repository, which is public. Store releases need a private key.
 
 ## Install on a TV
 
@@ -66,7 +69,7 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ```
 adb connect <tv-ip>:5555
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Repeat step 3 for each device. Run `adb disconnect` between devices, or pass `-s <tv-ip>:5555` to `adb install`.
@@ -95,6 +98,7 @@ app/src/main/kotlin/com/etducky/lamplight/
     PlexServer.kt       Plex
     PlexModels.kt       the shape of Plex's answers
     PlexMapping.kt      translation between Plex's shapes and the app's
+    Seerr.kt            the requests server behind the Discover section
     DeviceProfile.kt    what the device tells the server it can play
     Browse.kt           filter chips and their translation into query parameters
     Guide.kt            lays programs out across the guide window
@@ -115,6 +119,7 @@ app/src/main/kotlin/com/etducky/lamplight/
     Filters.kt          the chip row and its pickers
     BrowseScreen.kt     search box, voice button, chips and grid
     MiniPlayer.kt       music bar shown while browsing
+    DiscoverScreen.kt   popular titles, search, and the request page
     LoginScreen.kt  ProfilesScreen.kt  HomeScreen.kt  DetailScreen.kt  LiveTvScreen.kt  AlbumScreen.kt
 ```
 

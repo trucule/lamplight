@@ -29,6 +29,15 @@ android {
         }
     }
 
+    // The release build is what gets installed. A debug build of a Compose app runs several times
+    // slower, which shows as laggy focus and scrolling on a Chromecast.
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

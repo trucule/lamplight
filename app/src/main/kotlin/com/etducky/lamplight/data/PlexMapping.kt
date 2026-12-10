@@ -5,6 +5,7 @@ import java.util.UUID
 
 // Pure translation between Plex's shapes and the app's. No network calls live in this file.
 
+private const val VIDEO_STREAM = 1
 private const val AUDIO_STREAM = 2
 private const val SUBTITLE_STREAM = 3
 private const val MOVIE_TYPE = "1"
@@ -66,6 +67,7 @@ fun PlexMeta.toItem(): Item {
         parentIndexNumber = parentIndex,
         userData = UserData(viewOffset * TICKS_PER_MS, played = isWatched()),
         mediaStreams = part?.streams.orEmpty().mapNotNull { it.toMediaStream() },
+        mediaSources = media.mapIndexed { position, version -> version.toMediaSource(position) },
         chapters = markers.flatMap { it.toChapters() },
         art = artPaths(),
         mediaPath = part?.key,
@@ -93,13 +95,17 @@ private fun PlexMeta.artPaths(): ArtPaths = when (type) {
     else -> ArtPaths(poster = thumb, wide = art, backdrop = art)
 }
 
-private fun PlexStream.toMediaStream(): MediaStream? {
-    val kind = when (streamType) {
-        AUDIO_STREAM -> "Audio"
-        SUBTITLE_STREAM -> "Subtitle"
-        else -> return null
-    }
-    return MediaStream(index = id, type = kind, language = languageTag, displayTitle = displayTitle)
+private val STREAM_KINDS = mapOf(VIDEO_STREAM to "Video", AUDIO_STREAM to "Audio", SUBTITLE_STREAM to "Subtitle")
+
+private fun PlexStream.toMediaStream(): MediaStream? = STREAM_KINDS[streamType]?.let {
+    MediaStream(index = id, type = it, language = languageTag, displayTitle = displayTitle, width = width, height = height)
+}
+
+/** Plex versions have no ids of their own, so a version is known by its position in the list. */
+private fun PlexMedia.toMediaSource(position: Int): MediaSource {
+    val streams = parts.firstOrNull()?.streams.orEmpty().mapNotNull { it.toMediaStream() }
+    val video = listOf(MediaStream(type = "Video", width = width))
+    return MediaSource(id = position.toString(), mediaStreams = if (streams.any { it.type == "Video" }) streams else video + streams)
 }
 
 /** Plex gives the intro as one marker. The player reads it as a start chapter and an end chapter. */
@@ -148,13 +154,14 @@ fun plexServerToken(resources: List<PlexResource>, serverUrl: String, accountTok
  * container, video and audio. Otherwise the server converts it to an HLS stream.
  */
 fun plexStreamPlan(baseUrl: String, meta: PlexMeta, codecs: DeviceCodecs, choice: TrackChoice): StreamPlan? {
-    val media = meta.media.firstOrNull() ?: return null
+    val version = choice.version.toIntOrNull()?.takeIf { it in meta.media.indices } ?: 0
+    val media = meta.media.getOrNull(version) ?: return null
     val part = media.parts.firstOrNull() ?: return null
     val direct = canPlayDirectly(media, codecs)
     val session = UUID.randomUUID().toString()
     return StreamPlan(
         itemId = meta.ratingKey,
-        url = if (direct) baseUrl + part.key else baseUrl + transcodePath(meta.ratingKey, session, choice),
+        url = if (direct) baseUrl + part.key else baseUrl + transcodePath(meta.ratingKey, session, choice, version),
         isTranscode = !direct,
         mediaSourceId = meta.ratingKey,
         playSessionId = session.takeIf { !direct },
@@ -182,10 +189,10 @@ private fun sidecarSubtitle(baseUrl: String, stream: PlexStream): ExternalSubtit
     return ExternalSubtitle(baseUrl + key, mimeType, stream.languageTag, stream.displayTitle)
 }
 
-private fun transcodePath(ratingKey: String, session: String, choice: TrackChoice): String {
+private fun transcodePath(ratingKey: String, session: String, choice: TrackChoice, version: Int): String {
     val parameters = buildMap {
         put("path", "/library/metadata/$ratingKey")
-        put("mediaIndex", "0")
+        put("mediaIndex", version.toString())
         put("partIndex", "0")
         put("protocol", "hls")
         put("directPlay", "0")

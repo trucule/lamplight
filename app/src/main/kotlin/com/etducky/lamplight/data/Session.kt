@@ -27,6 +27,15 @@ class Session(context: Context) {
         get() = ServerKind.entries.firstOrNull { it.name == read("kind") } ?: ServerKind.EMBY
         set(value) = write("kind", value.name)
 
+    /** The requests server and its sign-in cookie. Empty until the Discover section is connected. */
+    var seerrUrl: String
+        get() = read("seerrUrl")
+        set(value) = write("seerrUrl", value)
+
+    var seerrCookie: String
+        get() = read("seerrCookie")
+        set(value) = write("seerrCookie", value)
+
     val deviceId: String
         get() = read("device").ifEmpty { UUID.randomUUID().toString().also { write("device", it) } }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,6 +40,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 private val TEXT_COLUMN = 620.dp
+private val DETAIL_TOP = 150.dp
 
 @Composable
 fun DetailScreen(itemId: String, open: (String) -> Unit) {
@@ -50,27 +52,58 @@ fun DetailScreen(itemId: String, open: (String) -> Unit) {
     }
 }
 
-/** A movie or a single episode. The picture fills the screen and everything you can do sits bottom left. */
+/**
+ * A movie or a single episode. The picture fills the screen, everything you can do sits at the
+ * left, and titles like it wait one press down.
+ */
 @Composable
 private fun VideoDetail(item: Item, open: (String) -> Unit, onChanged: () -> Unit) {
-    var choice by remember { mutableStateOf(TrackChoice()) }
+    val api = app().api
+    var choice by remember(item.id) { mutableStateOf(TrackChoice()) }
+    val similar by rememberLoad(item.id, cacheKey = "similar/${item.id}") { api.similar(item.id) }
     Box(Modifier.fillMaxSize()) {
         Backdrop(item)
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart).padding(SCREEN_PADDING).widthIn(max = TEXT_COLUMN),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(item.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (item.title != item.name) Text(item.name, style = MaterialTheme.typography.titleLarge)
-            Text(item.facts, color = Mist, style = MaterialTheme.typography.bodyMedium)
-            Text(item.overview.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
-            PlayButtons(item, choice, open)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TrackPickers(item, choice, onChange = { choice = it })
-                StatusButtons(item, onChanged)
-            }
+        LazyColumn(contentPadding = PaddingValues(top = DETAIL_TOP, bottom = 24.dp)) {
+            item { VideoSummary(item, choice, open, onChanged, onChoice = { choice = it }) }
+            item { ItemRow("More like this", (similar as? Load.Ready)?.value.orEmpty(), open) }
         }
     }
+}
+
+@Composable
+private fun VideoSummary(
+    item: Item,
+    choice: TrackChoice,
+    open: (String) -> Unit,
+    onChanged: () -> Unit,
+    onChoice: (TrackChoice) -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(horizontal = SCREEN_PADDING).padding(bottom = 28.dp).widthIn(max = TEXT_COLUMN),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(item.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (item.title != item.name) Text(item.name, style = MaterialTheme.typography.titleLarge)
+        Text(item.facts, color = Mist, style = MaterialTheme.typography.bodyMedium)
+        Text(item.overview.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
+        PlayButtons(item, choice, open)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            VersionPicker(item, choice, onChoice)
+            TrackPickers(item, choice, onChoice)
+            StatusButtons(item, onChanged)
+        }
+    }
+}
+
+/** Shown when the server holds the title more than once, for example in 4K and in 1080p. */
+@Composable
+private fun VersionPicker(item: Item, choice: TrackChoice, onChange: (TrackChoice) -> Unit) {
+    val versions = item.mediaSources
+    if (versions.size < 2) return
+    val current = versions.firstOrNull { it.id == choice.version }?.label
+    val others = versions.drop(1).map { it.label to it.id }
+    // Audio and subtitle streams differ between versions, so those picks start over.
+    PickerChip("Version", current, versions.first().label, others) { onChange(TrackChoice(version = it.orEmpty())) }
 }
 
 @Composable
@@ -91,10 +124,17 @@ private fun PlayButtons(item: Item, choice: TrackChoice, open: (String) -> Unit)
 /** Shown only when there is something to choose. The choice also applies when the server transcodes. */
 @Composable
 private fun TrackPickers(item: Item, choice: TrackChoice, onChange: (TrackChoice) -> Unit) {
-    val audio = item.mediaStreams.filter { it.type == "Audio" }
-    val subtitles = item.mediaStreams.filter { it.type == "Subtitle" }
+    val streams = streamsOf(item, choice.version)
+    val audio = streams.filter { it.type == "Audio" }
+    val subtitles = streams.filter { it.type == "Subtitle" }
     if (audio.size > 1) TrackPicker("Audio", audio, choice.audioIndex) { onChange(choice.copy(audioIndex = it)) }
     TrackPicker("Subtitles", subtitles, choice.subtitleIndex) { onChange(choice.copy(subtitleIndex = it)) }
+}
+
+/** The streams of the chosen version, or of the item itself when it has only one. */
+private fun streamsOf(item: Item, version: String): List<MediaStream> {
+    val source = item.mediaSources.firstOrNull { it.id == version } ?: item.mediaSources.firstOrNull()
+    return source?.mediaStreams?.takeIf { it.isNotEmpty() } ?: item.mediaStreams
 }
 
 @Composable

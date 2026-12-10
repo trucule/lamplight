@@ -22,7 +22,9 @@ import com.etducky.lamplight.player.PlayerScreen
 private const val LOGIN = "login"
 private const val HOME = "home"
 private const val LIVE_TV = "livetv"
-private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}"
+private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}/{version}"
+private const val DEFAULT_VERSION = "-"
+const val DISCOVER = "discover"
 const val PROFILES = "profiles"
 const val BROWSE_ALL = "browse"
 const val NOW_PLAYING = "nowplaying"
@@ -32,7 +34,10 @@ fun musicRoute(id: String) = "music/$id"
 fun albumRoute(id: String) = "album/$id"
 fun itemRoute(id: String) = "item/$id"
 fun playerRoute(id: String, startTicks: Long, choice: TrackChoice = TrackChoice()) =
-    "player/$id/$startTicks/${choice.audioIndex}/${choice.subtitleIndex}"
+    "player/$id/$startTicks/${choice.audioIndex}/${choice.subtitleIndex}/${choice.version.ifEmpty { DEFAULT_VERSION }}"
+
+/** Titles from the requests server carry their kind and number in the id, as in movie/603. */
+fun requestRoute(item: Item) = "request/${item.id}"
 
 private val ROUTE_BY_COLLECTION: Map<String, (Item) -> String> = mapOf(
     "music" to { item -> musicRoute(item.id) },
@@ -47,6 +52,7 @@ private val ROUTE_BY_TYPE: Map<String, (Item) -> String> = mapOf(
 
 /** Where pressing a card goes. Folders and collections open as grids, and anything else opens its detail page. */
 fun routeFor(item: Item): String {
+    if (item.request != null) return requestRoute(item)
     val special = ROUTE_BY_COLLECTION[item.collectionType] ?: ROUTE_BY_TYPE[item.type]
     return special?.invoke(item) ?: if (item.isFolder) libraryRoute(item.id) else itemRoute(item.id)
 }
@@ -83,6 +89,8 @@ fun AppNav() {
             composable("music/{id}") { RememberFocus { BrowseScreen(it.arg("id"), music = true, open = open) } }
             composable("album/{id}") { RememberFocus { AlbumScreen(it.arg("id"), open) } }
             composable(NOW_PLAYING) { RememberFocus { NowPlayingScreen() } }
+            composable(DISCOVER) { RememberFocus { DiscoverScreen(open) } }
+            composable("request/{type}/{tmdb}") { RememberFocus { RequestScreen(it.arg("type"), it.intArg("tmdb"), open) } }
             composable(LIVE_TV) { RememberFocus { LiveTvScreen(open) } }
             composable("item/{id}") { RememberFocus { DetailScreen(it.arg("id"), open) } }
             composable(PLAYER) { FreshFocus { PlayerRoute(it, nav) } }
@@ -96,7 +104,7 @@ private fun PlayerRoute(entry: NavBackStackEntry, nav: NavHostController) {
     PlayerScreen(
         itemId = entry.arg("id"),
         startTicks = entry.arg("start").toLongOrNull() ?: 0L,
-        choice = TrackChoice(entry.intArg("audio"), entry.intArg("subtitle")),
+        choice = TrackChoice(entry.intArg("audio"), entry.intArg("subtitle"), entry.arg("version").takeIf { it != DEFAULT_VERSION }.orEmpty()),
         onFinished = { nav.popBackStack() },
         onPlayNext = { nextId -> nav.replaceTop(playerRoute(nextId, 0)) },
     )

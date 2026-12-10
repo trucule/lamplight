@@ -61,6 +61,8 @@ data class PlexMeta(
 
 @Serializable
 data class PlexMedia(
+    val videoResolution: String? = null,
+    val width: Int? = null,
     val container: String? = null,
     val videoCodec: String? = null,
     val audioCodec: String? = null,
@@ -78,6 +80,8 @@ data class PlexStream(
     val codec: String? = null,
     val displayTitle: String? = null,
     val languageTag: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
     val key: String? = null,
 )
 

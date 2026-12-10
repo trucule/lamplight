@@ -39,6 +39,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.Item
+import com.etducky.lamplight.data.MediaServer
 import com.etducky.lamplight.data.progress
 import com.etducky.lamplight.data.timeLeft
 import com.etducky.lamplight.data.title
@@ -51,8 +52,8 @@ val POSTER_WIDTH = 150.dp
 val WIDE_WIDTH = 264.dp
 private const val POSTER_ASPECT = 2f / 3f
 private const val WIDE_ASPECT = 16f / 9f
-private const val BACKDROP_SETTLE_MS = 250L
-private const val BACKDROP_FADE_MS = 500
+private const val BACKDROP_SETTLE_MS = 400L
+private const val BACKDROP_FADE_MS = 300
 private val SQUARE_TYPES = setOf("MusicAlbum", "MusicArtist", "Audio", "TvChannel")
 private val BADGE_COLOR = Color(0xB3000000)
 
@@ -66,6 +67,13 @@ private val FLOOR_SCRIM = Brush.verticalGradient(0f to Color.Transparent, 0.5f t
 
 @Composable
 fun app(): LamplightApp = LocalContext.current.applicationContext as LamplightApp
+
+// Titles from the requests server carry full picture addresses. Everything else asks its media server.
+fun MediaServer.posterOf(item: Item): String = item.remoteArt?.poster ?: posterUrl(item)
+
+fun MediaServer.wideOf(item: Item): String = item.remoteArt?.wide ?: wideUrl(item)
+
+fun MediaServer.backdropOf(item: Item): String = item.remoteArt?.backdrop ?: backdropUrl(item)
 
 /** Any picture from the server. It fades in over a plain tile, so a slow image never leaves a hole. */
 @Composable
@@ -87,9 +95,9 @@ fun Artwork(url: String?, modifier: Modifier, contentScale: ContentScale = Conte
 @Composable
 fun Backdrop(item: Item?) {
     val api = app().api
-    val url by produceState(item?.let(api::backdropUrl), item?.id) {
+    val url by produceState(item?.let(api::backdropOf), item?.id) {
         delay(BACKDROP_SETTLE_MS)
-        value = item?.let(api::backdropUrl)
+        value = item?.let(api::backdropOf)
     }
     Box(Modifier.fillMaxSize()) {
         Crossfade(targetState = url, animationSpec = tween(BACKDROP_FADE_MS), label = "backdrop") { shown ->
@@ -114,9 +122,14 @@ private fun MediaCard(
     onLongClick: (() -> Unit)?,
     onClick: () -> Unit,
 ) {
+    val cache = app().screenCache
     Column(Modifier.width(width)) {
         AppCard(
-            onClick = onClick,
+            // The page this opens starts from what the card already knows, then fills in the rest.
+            onClick = {
+                cache.putIfAbsent("item/${item.id}", item)
+                onClick()
+            },
             onLongClick = onLongClick,
             modifier = Modifier.focusKey(focusKey).onFocusChanged { if (it.isFocused) onFocused(item) },
         ) {
@@ -143,12 +156,12 @@ fun PosterCard(item: Item, focusKey: String, onFocused: (Item) -> Unit = {}, onC
     val api = app().api
     MediaCard(
         item = item,
-        artUrl = api.posterUrl(item),
+        artUrl = api.posterOf(item),
         width = POSTER_WIDTH,
         aspect = if (item.type in SQUARE_TYPES) 1f else POSTER_ASPECT,
         focusKey = focusKey,
         caption = item.title,
-        detail = item.productionYear?.toString().orEmpty(),
+        detail = item.request?.state?.label ?: item.productionYear?.toString().orEmpty(),
         onFocused = onFocused,
         onLongClick = null,
         onClick = onClick,
@@ -167,7 +180,7 @@ fun WideCard(
     onClick: () -> Unit,
 ) {
     val api = app().api
-    MediaCard(item, api.wideUrl(item), WIDE_WIDTH, WIDE_ASPECT, focusKey, caption, detail, onFocused, onLongClick, onClick)
+    MediaCard(item, api.wideOf(item), WIDE_WIDTH, WIDE_ASPECT, focusKey, caption, detail, onFocused, onLongClick, onClick)
 }
 
 @Composable

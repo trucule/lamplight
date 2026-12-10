@@ -47,6 +47,11 @@ class ScreenCache {
         if (key != null && value != null) values[key] = value
     }
 
+    /** Seeds a screen with what is already known, without replacing a fuller copy. */
+    fun putIfAbsent(key: String, value: Any) {
+        values.putIfAbsent(key, value)
+    }
+
     fun clear() = values.clear()
 }
 

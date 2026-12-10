@@ -49,6 +49,11 @@ interface MediaServer {
     suspend fun browse(query: BrowseQuery, startIndex: Int, limit: Int): ItemsPage
     suspend fun genres(parentId: String?): List<String>
 
+    /** Rows of suggestions drawn only from what is on the server. */
+    suspend fun recommendations(): List<Shelf>
+
+    suspend fun similar(itemId: String): List<Item>
+
     suspend fun item(id: String): Item
     suspend fun seasons(seriesId: String): List<Item>
     suspend fun episodes(seriesId: String, seasonId: String): List<Item>

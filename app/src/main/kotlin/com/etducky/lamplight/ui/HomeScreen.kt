@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -25,10 +26,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.etducky.lamplight.data.MediaServer
+import com.etducky.lamplight.LamplightApp
+import com.etducky.lamplight.data.SeerrClient
+import com.etducky.lamplight.data.Shelf
+import com.etducky.lamplight.data.toLibraryItem
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.facts
 import com.etducky.lamplight.data.title
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -44,23 +49,41 @@ private data class HomeData(
     val nextUp: List<Item>,
     val latest: List<Item>,
     val libraries: List<Item>,
+    val shelves: List<Shelf>,
+    val trending: List<Item>,
 ) {
     /** What the screen is about before anything has focus. */
     val lead: Item? get() = resume.firstOrNull() ?: nextUp.firstOrNull() ?: latest.firstOrNull()
 }
 
-private suspend fun loadHome(api: MediaServer): HomeData = coroutineScope {
+private suspend fun loadHome(app: LamplightApp): HomeData = coroutineScope {
+    val api = app.api
     val resume = async { api.resume() }
     val nextUp = async { api.nextUp() }
     val latest = async { api.latest() }
     val libraries = async { api.views() }
-    HomeData(resume.await(), nextUp.await(), latest.await(), libraries.await())
+    val shelves = async { optional { api.recommendations() } }
+    val trending = async { optional { trendingOnServer(app.seerr) } }
+    HomeData(resume.await(), nextUp.await(), latest.await(), libraries.await(), shelves.await(), trending.await())
+}
+
+/** What is popular right now, narrowed to what is already in the library. Empty until Discover is connected. */
+private suspend fun trendingOnServer(seerr: SeerrClient): List<Item> =
+    if (seerr.isConnected) seerr.trending().mapNotNull { it.toLibraryItem() } else emptyList()
+
+/** Suggestions are extras. If a server cannot supply them the rest of Home still loads. */
+private suspend fun <T> optional(request: suspend () -> List<T>): List<T> = try {
+    request()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    emptyList()
 }
 
 @Composable
 fun HomeScreen(open: (String) -> Unit) {
-    val api = app().api
-    val load by rememberLoad(cacheKey = "home") { loadHome(api) }
+    val app = app()
+    val load by rememberLoad(cacheKey = "home") { loadHome(app) }
     LoadView(load) { home -> HomeContent(home, open) }
 }
 
@@ -70,24 +93,33 @@ fun HomeScreen(open: (String) -> Unit) {
  */
 @Composable
 private fun HomeContent(home: HomeData, open: (String) -> Unit) {
-    var focused by remember { mutableStateOf(home.lead) }
-    val onFocused: (Item) -> Unit = { focused = it }
+    // Held as state and read only by the backdrop and the hero, so moving focus redraws those two and not the rows.
+    val focused = remember { mutableStateOf(home.lead) }
+    val onFocused: (Item) -> Unit = remember { { focused.value = it } }
     Box(Modifier.fillMaxSize()) {
-        Backdrop(focused)
+        FocusedBackdrop(focused)
         Column {
             TopBar(home.libraries, open)
-            Hero(focused, Modifier.height(HERO_HEIGHT))
+            FocusedHero(focused)
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { ItemRow("Continue watching", home.resume, open, wide = true, onFocused = onFocused) }
                 item { ItemRow("Next up", home.nextUp, open, wide = true, onFocused = onFocused) }
+                items(home.shelves) { shelf -> ItemRow(shelf.title, shelf.items, open, onFocused = onFocused) }
+                item { ItemRow("Trending, and on your server", home.trending, open, onFocused = onFocused) }
                 item { ItemRow("Recently added", home.latest, open, onFocused = onFocused) }
             }
         }
     }
 }
+
+@Composable
+private fun FocusedBackdrop(focused: State<Item?>) = Backdrop(focused.value)
+
+@Composable
+private fun FocusedHero(focused: State<Item?>) = Hero(focused.value, Modifier.height(HERO_HEIGHT))
 
 @Composable
 private fun TopBar(libraries: List<Item>, open: (String) -> Unit) {
@@ -100,6 +132,7 @@ private fun TopBar(libraries: List<Item>, open: (String) -> Unit) {
         LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             item { PillButton(onClick = { open(BROWSE_ALL) }, modifier = Modifier.initialFocus()) { Text("Search") } }
             items(libraries) { library -> PillButton(onClick = { open(routeFor(library)) }) { Text(library.name) } }
+            item { PillButton(onClick = { open(DISCOVER) }) { Text("Discover") } }
         }
         PillButton(onClick = { open(PROFILES) }) { Text(session.activeName.ifEmpty { "Profiles" }) }
         Clock()

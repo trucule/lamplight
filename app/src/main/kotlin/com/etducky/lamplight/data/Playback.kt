@@ -35,7 +35,7 @@ fun planStream(
     info: PlaybackInfo,
     choice: TrackChoice = TrackChoice(),
 ): StreamPlan? {
-    val source = info.mediaSources.firstOrNull() ?: return null
+    val source = info.mediaSources.firstOrNull { it.id == choice.version } ?: info.mediaSources.firstOrNull() ?: return null
     val direct = source.supportsDirectStream || source.supportsDirectPlay
     val path = if (direct) directPath(itemId, source, info.playSessionId) else source.transcodingUrl
     return path?.let {

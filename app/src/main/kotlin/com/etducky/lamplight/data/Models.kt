@@ -73,11 +73,19 @@ data class Item(
     val startDate: String? = null,
     val endDate: String? = null,
     val mediaStreams: List<MediaStream> = emptyList(),
+    /** More than one entry means the server holds several versions, such as 4K and 1080p. */
+    val mediaSources: List<MediaSource> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     /** Set only for Plex, which addresses pictures and files by path. */
     @Transient val art: ArtPaths? = null,
     @Transient val mediaPath: String? = null,
+    /** Set only for titles from the requests server, whose pictures are full web addresses. */
+    @Transient val remoteArt: ArtPaths? = null,
+    @Transient val request: RequestInfo? = null,
 )
+
+/** A titled row of items, such as "Because you watched Northbound". */
+data class Shelf(val title: String, val items: List<Item>)
 
 @Serializable
 data class Chapter(val startPositionTicks: Long = 0, val markerType: String? = null)
@@ -92,8 +100,11 @@ data class Profile(
     val kind: ServerKind = ServerKind.EMBY,
 )
 
-/** Audio and subtitle streams picked on the detail page. -1 leaves the choice to the server. */
-data class TrackChoice(val audioIndex: Int = -1, val subtitleIndex: Int = -1)
+/**
+ * What was picked on the detail page before playing. -1 leaves a stream to the server, and an
+ * empty version means the first one the server lists.
+ */
+data class TrackChoice(val audioIndex: Int = -1, val subtitleIndex: Int = -1, val version: String = "")
 
 val Item.isEpisode: Boolean get() = type == "Episode"
 
@@ -132,13 +143,26 @@ data class PlaybackInfo(val mediaSources: List<MediaSource> = emptyList(), val p
 @Serializable
 data class MediaSource(
     val id: String,
+    val name: String? = null,
     val supportsDirectPlay: Boolean = false,
     val supportsDirectStream: Boolean = false,
     val directStreamUrl: String? = null,
     val transcodingUrl: String? = null,
     val liveStreamId: String? = null,
     val mediaStreams: List<MediaStream> = emptyList(),
-)
+) {
+    /** What to call this version in a list: its picture quality, plus its own name when that adds something. */
+    val label: String
+        get() {
+            val quality = qualityName(mediaStreams.firstOrNull { it.type == "Video" }?.width ?: 0)
+            return listOfNotNull(quality, name?.takeIf { it != quality }).joinToString("  ").ifEmpty { "Version" }
+        }
+}
+
+private val QUALITY_BY_WIDTH = listOf(3800 to "4K", 1900 to "1080p", 1260 to "720p", 1 to "SD")
+
+/** The everyday name for a picture width. Widths are used because films are often cropped in height. */
+fun qualityName(width: Int): String? = QUALITY_BY_WIDTH.firstOrNull { width >= it.first }?.second
 
 @Serializable
 data class MediaStream(
@@ -146,6 +170,8 @@ data class MediaStream(
     val type: String = "",
     val language: String? = null,
     val displayTitle: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
     val deliveryMethod: String? = null,
     val deliveryUrl: String? = null,
 ) {

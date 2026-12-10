@@ -111,6 +111,20 @@ class PlexServer(private val session: Session) : MediaServer {
         return keys[genre ?: return null]
     }
 
+    /** Plex has no ready-made suggestions for a client, so this is the best-rated of what is still unwatched. */
+    override suspend fun recommendations(): List<Shelf> {
+        val unwatched = items("/library/all") {
+            parameter("type", 1)
+            parameter("unwatched", 1)
+            parameter("sort", "rating:desc")
+            window(0, ROW_LIMIT)
+        }
+        return listOf(Shelf("Top rated and unwatched", unwatched)).filter { it.items.isNotEmpty() }
+    }
+
+    override suspend fun similar(itemId: String): List<Item> =
+        items("/library/metadata/$itemId/similar") { window(0, ROW_LIMIT) }
+
     override suspend fun genres(parentId: String?): List<String> {
         val section = parentId ?: return emptyList()
         val genres = container("/library/sections/$section/genre").directories

@@ -4,6 +4,7 @@ import android.app.Application
 import com.etducky.lamplight.data.EmbyServer
 import com.etducky.lamplight.data.MediaServer
 import com.etducky.lamplight.data.PlexServer
+import com.etducky.lamplight.data.SeerrClient
 import com.etducky.lamplight.data.ServerKind
 import com.etducky.lamplight.data.Session
 import com.etducky.lamplight.player.MusicPlayer
@@ -34,6 +35,9 @@ class LamplightApp : Application() {
 
     /** Keeps loaded grids so coming back from a detail page does not reload or lose your place. */
     val browseCache = BrowseCache()
+
+    /** The requests server, when one has been connected in the Discover section. */
+    val seerr by lazy { SeerrClient(session) }
 
     /** The last content of each screen, shown at once on the way back while it refreshes. */
     val screenCache = ScreenCache()
