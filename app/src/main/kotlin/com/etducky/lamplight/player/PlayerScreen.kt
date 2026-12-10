@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.C
@@ -43,7 +42,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.DeviceCodecs
@@ -127,12 +125,12 @@ private fun Playback(
 ) {
     val app = app()
     val context = LocalContext.current
+    val stage = LocalVideoStage.current
     val player = remember {
         app.music.stop()
         buildPlayer(context, app.api.streamHeaders).apply { start(plan, startTicks) }
     }
     var error by remember { mutableStateOf<String?>(null) }
-    var view by remember { mutableStateOf<PlayerView?>(null) }
     var controlsShown by remember { mutableStateOf(false) }
     var decoder by remember { mutableStateOf("") }
 
@@ -145,7 +143,9 @@ private fun Playback(
         val decoderWatch = decoderListener { decoder = it }
         player.addListener(listener)
         player.addAnalyticsListener(decoderWatch)
+        stage.show(player) { shown -> controlsShown = shown }
         onDispose {
+            stage.hide()
             player.removeAnalyticsListener(decoderWatch)
             app.reportStopped(report(plan, player))
             app.browseCache.markStale()
@@ -157,14 +157,10 @@ private fun Playback(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
     val position by positionOf(player)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = { playerView(it, player, onControls = { shown -> controlsShown = shown }).also { made -> view = made } },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder))
+    Box(Modifier.fillMaxSize()) {
+        if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player)))
         if (intro != null && position in intro) {
-            SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { view?.requestFocus() })
+            SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { stage.focus() })
         }
         error?.let { Message(it) }
     }
@@ -175,11 +171,16 @@ private fun Playback(
  * dynamic range, and which decoder is showing it. Enough to tell a decoding problem from a server one.
  */
 @OptIn(UnstableApi::class)
-private fun streamSummary(plan: StreamPlan, video: Format?, decoder: String): String {
+private fun streamSummary(plan: StreamPlan, video: Format?, decoder: String, frames: Int): String {
     val source = if (plan.isTranscode) "Converted by the server" else "Original file"
     val picture = video?.let { "${it.codecs ?: it.sampleMimeType.orEmpty()}  ${it.width}x${it.height}     ${dynamicRange(it)}" }
-    return listOf(source, picture ?: "no video playing", decoder).filter { it.isNotEmpty() }.joinToString("     ")
+    return listOf(source, picture ?: "no video playing", decoder, "$frames frames shown").filter { it.isNotEmpty() }.joinToString("     ")
 }
+
+/** How many pictures the decoder has handed to the screen. Zero with sound playing means no picture is arriving. */
+@OptIn(UnstableApi::class)
+private fun framesShown(player: ExoPlayer): Int =
+    player.videoDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount ?: 0
 
 @OptIn(UnstableApi::class)
 private fun dynamicRange(video: Format): String = when {

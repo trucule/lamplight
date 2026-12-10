@@ -1,6 +1,8 @@
 package com.etducky.lamplight.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme as PhoneTheme
 import androidx.compose.material3.darkColorScheme as phoneDarkColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -20,6 +23,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Typography
@@ -86,10 +90,14 @@ private val AppColors = darkColorScheme(
 
 /** The TV theme styles the app. The phone theme only exists so text fields render dark. */
 @Composable
-fun AppTheme(content: @Composable () -> Unit) {
+fun AppTheme(videoShowing: Boolean = false, content: @Composable () -> Unit) {
     PhoneTheme(colorScheme = phoneDarkColors(surface = Ink, onSurface = Paper, primary = Lamp)) {
         MaterialTheme(colorScheme = AppColors, typography = appTypography()) {
-            Surface(Modifier.fillMaxSize()) { content() }
+            // The video sits underneath the interface, so the backdrop steps aside while it plays.
+            val backdrop = if (videoShowing) Color.Transparent else MaterialTheme.colorScheme.surface
+            Box(Modifier.fillMaxSize().background(backdrop)) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
+            }
         }
     }
 }
