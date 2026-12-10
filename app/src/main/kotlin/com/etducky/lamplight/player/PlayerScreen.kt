@@ -166,13 +166,6 @@ private fun Playback(
     LaunchedEffect(player) { reportWhilePlaying(app.api) { report(plan, player) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
-    // Back closes whatever is drawn over the picture first. Only a bare picture leaves the player.
-    BackHandler(enabled = controlsShown && !optionsOpen) { stage.hideControls() }
-    BackHandler(enabled = optionsOpen) {
-        optionsOpen = false
-        stage.focus()
-    }
-
     val position by positionOf(player)
     Box(Modifier.fillMaxSize()) {
         if (controlsShown) TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player)))
@@ -180,11 +173,33 @@ private fun Playback(
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { stage.focus() })
         }
         error?.let { Message(it) }
-        if (optionsOpen) {
-            PlayerOptions(item, choice, app.api.limitsFrameRate) { wanted ->
-                optionsOpen = false
-                if (wanted == choice) stage.focus() else restartWith(wanted)
-            }
+        OptionsLayer(item, choice, optionsOpen, controlsShown, onClose = { optionsOpen = false }, onPick = restartWith)
+    }
+}
+
+/**
+ * The options panel and the Back button's part in it. Back closes whatever is drawn over the
+ * picture first. Only a bare picture leaves the player.
+ */
+@Composable
+private fun OptionsLayer(
+    item: Item,
+    choice: TrackChoice,
+    open: Boolean,
+    controlsShown: Boolean,
+    onClose: () -> Unit,
+    onPick: (TrackChoice) -> Unit,
+) {
+    val stage = LocalVideoStage.current
+    val close = {
+        onClose()
+        stage.focus()
+    }
+    BackHandler(enabled = controlsShown && !open) { stage.hideControls() }
+    BackHandler(enabled = open, onBack = close)
+    if (open) {
+        PlayerOptions(item, choice, app().api.limitsFrameRate) { wanted ->
+            if (wanted == choice) close() else onPick(wanted)
         }
     }
 }
