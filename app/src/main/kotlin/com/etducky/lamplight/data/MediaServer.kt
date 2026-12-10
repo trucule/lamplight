@@ -1,0 +1,74 @@
+package com.etducky.lamplight.data
+
+/** The kinds of server the app can talk to. The label is what the sign-in screen shows. */
+enum class ServerKind(val label: String) {
+    EMBY("Emby"),
+    JELLYFIN("Jellyfin"),
+    PLEX("Plex"),
+}
+
+/** What this device can decode or pass through, in the codec names Emby and Jellyfin use. */
+data class DeviceCodecs(val video: Set<String>, val audio: Set<String>)
+
+enum class PlaybackEvent { START, PROGRESS, STOPPED }
+
+/** A short code the user types at a web page to connect an account, as Plex does on TVs. */
+data class LinkCode(val id: String, val code: String, val url: String)
+
+/**
+ * Everything the screens and the player ask of a media server. Each kind of server has one
+ * implementation, and nothing outside the data package knows which one it is talking to.
+ * Items come back in one shape whatever the server calls its fields.
+ */
+interface MediaServer {
+    /** False where the server has no per-item favorites. The favorite controls are then hidden. */
+    val supportsFavorites: Boolean
+
+    /** True when sign-in is by link code rather than by username and password. */
+    val usesLinkCode: Boolean
+
+    /** Headers the video and audio player must send with every request. */
+    val streamHeaders: Map<String, String>
+
+    suspend fun login(server: String, username: String, password: String)
+
+    suspend fun requestLinkCode(): LinkCode
+
+    /** Checks once whether the code has been entered. Signs in and returns true when it has. */
+    suspend fun completeLink(server: String, link: LinkCode): Boolean
+
+    suspend fun views(): List<Item>
+    suspend fun resume(): List<Item>
+    suspend fun nextUp(): List<Item>
+    suspend fun latest(): List<Item>
+    suspend fun browse(query: BrowseQuery, startIndex: Int, limit: Int): ItemsPage
+    suspend fun genres(parentId: String?): List<String>
+
+    suspend fun item(id: String): Item
+    suspend fun seasons(seriesId: String): List<Item>
+    suspend fun episodes(seriesId: String, seasonId: String): List<Item>
+    suspend fun nextUpIn(seriesId: String): Item?
+    suspend fun nextEpisode(episode: Item): Item?
+    suspend fun tracks(albumId: String): List<Item>
+
+    suspend fun channels(): List<Item>
+    suspend fun recordings(): List<Item>
+    suspend fun programs(windowStart: String, windowEnd: String): List<Item>
+
+    suspend fun setPlayed(id: String, played: Boolean)
+    suspend fun setFavorite(id: String, favorite: Boolean)
+
+    /** How to play the item on this device. Null means the server offered nothing playable. */
+    suspend fun playbackPlan(itemId: String, codecs: DeviceCodecs, choice: TrackChoice): StreamPlan?
+
+    /** The intro as a range of milliseconds, when the server has marked one. */
+    suspend fun introRange(item: Item): LongRange?
+
+    suspend fun report(event: PlaybackEvent, report: PlaybackReport)
+
+    fun posterUrl(item: Item): String
+    fun wideUrl(item: Item): String
+    fun backdropUrl(item: Item): String
+    fun squareUrl(item: Item): String
+    fun audioUrl(track: Item): String
+}

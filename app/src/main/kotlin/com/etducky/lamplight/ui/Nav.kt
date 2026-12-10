@@ -1,0 +1,117 @@
+package com.etducky.lamplight.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.etducky.lamplight.data.Item
+import com.etducky.lamplight.data.Session
+import com.etducky.lamplight.data.TrackChoice
+import com.etducky.lamplight.player.NowPlayingScreen
+import com.etducky.lamplight.player.PlayerScreen
+
+private const val LOGIN = "login"
+private const val HOME = "home"
+private const val LIVE_TV = "livetv"
+private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}"
+const val PROFILES = "profiles"
+const val BROWSE_ALL = "browse"
+const val NOW_PLAYING = "nowplaying"
+
+fun libraryRoute(id: String) = "library/$id"
+fun musicRoute(id: String) = "music/$id"
+fun albumRoute(id: String) = "album/$id"
+fun itemRoute(id: String) = "item/$id"
+fun playerRoute(id: String, startTicks: Long, choice: TrackChoice = TrackChoice()) =
+    "player/$id/$startTicks/${choice.audioIndex}/${choice.subtitleIndex}"
+
+private val ROUTE_BY_COLLECTION: Map<String, (Item) -> String> = mapOf(
+    "music" to { item -> musicRoute(item.id) },
+    "livetv" to { _ -> LIVE_TV },
+)
+
+private val ROUTE_BY_TYPE: Map<String, (Item) -> String> = mapOf(
+    "MusicAlbum" to { item -> albumRoute(item.id) },
+    "TvChannel" to { item -> playerRoute(item.id, 0) },
+    "Series" to { item -> itemRoute(item.id) },
+)
+
+/** Where pressing a card goes. Folders and collections open as grids, and anything else opens its detail page. */
+fun routeFor(item: Item): String {
+    val special = ROUTE_BY_COLLECTION[item.collectionType] ?: ROUTE_BY_TYPE[item.type]
+    return special?.invoke(item) ?: if (item.isFolder) libraryRoute(item.id) else itemRoute(item.id)
+}
+
+/** Home when someone is signed in, the profile list when only saved profiles exist, otherwise sign-in. */
+private fun startRoute(session: Session): String = when {
+    session.isLoggedIn -> HOME
+    session.profiles.isNotEmpty() -> PROFILES
+    else -> LOGIN
+}
+
+@Composable
+fun AppNav() {
+    val nav = rememberNavController()
+    val app = app()
+    val open: (String) -> Unit = { nav.navigate(it) }
+    // Called whenever the active user changes, so nothing from the previous user stays on screen.
+    val restart: () -> Unit = {
+        app.browseCache.clear()
+        app.screenCache.clear()
+        app.music.stop()
+        nav.restartAt(startRoute(app.session))
+    }
+    val entry by nav.currentBackStackEntryAsState()
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { app.music.pause() }
+
+    Column(Modifier.fillMaxSize()) {
+        NavHost(nav, startDestination = startRoute(app.session), modifier = Modifier.weight(1f)) {
+            composable(LOGIN) { RememberFocus { LoginScreen(onSignedIn = restart) } }
+            composable(PROFILES) { RememberFocus { ProfilesScreen(onSwitched = restart, onAdd = { open(LOGIN) }, onSignedOut = restart) } }
+            composable(HOME) { RememberFocus { HomeScreen(open) } }
+            composable(BROWSE_ALL) { RememberFocus { BrowseScreen(parentId = null, music = false, open = open) } }
+            composable("library/{id}") { RememberFocus { BrowseScreen(it.arg("id"), music = false, open = open) } }
+            composable("music/{id}") { RememberFocus { BrowseScreen(it.arg("id"), music = true, open = open) } }
+            composable("album/{id}") { RememberFocus { AlbumScreen(it.arg("id"), open) } }
+            composable(NOW_PLAYING) { RememberFocus { NowPlayingScreen() } }
+            composable(LIVE_TV) { RememberFocus { LiveTvScreen(open) } }
+            composable("item/{id}") { RememberFocus { DetailScreen(it.arg("id"), open) } }
+            composable(PLAYER) { FreshFocus { PlayerRoute(it, nav) } }
+        }
+        MiniPlayer(entry?.destination?.route, onOpen = { open(NOW_PLAYING) })
+    }
+}
+
+@Composable
+private fun PlayerRoute(entry: NavBackStackEntry, nav: NavHostController) {
+    PlayerScreen(
+        itemId = entry.arg("id"),
+        startTicks = entry.arg("start").toLongOrNull() ?: 0L,
+        choice = TrackChoice(entry.intArg("audio"), entry.intArg("subtitle")),
+        onFinished = { nav.popBackStack() },
+        onPlayNext = { nextId -> nav.replaceTop(playerRoute(nextId, 0)) },
+    )
+}
+
+private fun NavBackStackEntry.arg(name: String): String = arguments?.getString(name).orEmpty()
+
+private fun NavBackStackEntry.intArg(name: String): Int = arg(name).toIntOrNull() ?: -1
+
+private fun NavHostController.restartAt(route: String) {
+    navigate(route) { popUpTo(graph.id) { inclusive = true } }
+}
+
+/** Swaps the screen on top for another, so Back from the next episode returns to the episode list. */
+private fun NavHostController.replaceTop(route: String) {
+    val top = currentBackStackEntry?.destination?.id ?: graph.id
+    navigate(route) { popUpTo(top) { inclusive = true } }
+}

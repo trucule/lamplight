@@ -1,0 +1,10 @@
+# Only the complexity gate is active. `./gradlew detekt` (also part of `check`)
+# fails on any function with cyclomatic complexity of 10 or more.
+complexity:
+  active: true
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 10
+    ignoreSingleWhenExpression: false
+    ignoreSimpleWhenEntries: false
+    ignoreNestingFunctions: false

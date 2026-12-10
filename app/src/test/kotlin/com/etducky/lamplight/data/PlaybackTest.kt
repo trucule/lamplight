@@ -1,0 +1,76 @@
+package com.etducky.lamplight.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import kotlinx.serialization.decodeFromString
+import org.junit.Test
+
+private const val BASE = "http://tv.local:8096/emby"
+
+class PlaybackTest {
+    @Test
+    fun `uses the original file when the server allows direct stream`() {
+        val source = MediaSource(id = "ms1", supportsDirectStream = true, directStreamUrl = "/videos/7/original.mkv")
+        val plan = planStream(BASE, "7", PlaybackInfo(listOf(source), "ps1"))!!
+        assertFalse(plan.isTranscode)
+        assertEquals("$BASE/videos/7/original.mkv", plan.url)
+        assertEquals("DirectStream", plan.playMethod)
+    }
+
+    @Test
+    fun `builds a static url when the server gives no direct url`() {
+        val source = MediaSource(id = "ms1", supportsDirectPlay = true)
+        val plan = planStream(BASE, "7", PlaybackInfo(listOf(source), "ps1"))!!
+        assertEquals("$BASE/Videos/7/stream?static=true&MediaSourceId=ms1&PlaySessionId=ps1", plan.url)
+    }
+
+    @Test
+    fun `falls back to the transcode url`() {
+        val source = MediaSource(id = "ms1", transcodingUrl = "/videos/7/master.m3u8?x=1")
+        val plan = planStream(BASE, "7", PlaybackInfo(listOf(source), "ps1"))!!
+        assertTrue(plan.isTranscode)
+        assertEquals("$BASE/videos/7/master.m3u8?x=1", plan.url)
+    }
+
+    @Test
+    fun `returns null when nothing is playable`() {
+        assertNull(planStream(BASE, "7", PlaybackInfo()))
+        assertNull(planStream(BASE, "7", PlaybackInfo(listOf(MediaSource(id = "ms1")))))
+    }
+
+    @Test
+    fun `keeps only external subtitles in a supported format`() {
+        val streams = listOf(
+            MediaStream(type = "Subtitle", deliveryMethod = "External", deliveryUrl = "/videos/7/ms1/Subtitles/3/Stream.srt?k=1"),
+            MediaStream(type = "Subtitle", deliveryMethod = "Embed"),
+            MediaStream(type = "Subtitle", deliveryMethod = "External", deliveryUrl = "/videos/7/ms1/Subtitles/4/Stream.sup"),
+            MediaStream(type = "Audio"),
+        )
+        val source = MediaSource(id = "ms1", supportsDirectStream = true, mediaStreams = streams)
+        val plan = planStream(BASE, "7", PlaybackInfo(listOf(source)))!!
+        assertEquals(1, plan.subtitles.size)
+        assertEquals("application/x-subrip", plan.subtitles.single().mimeType)
+        assertEquals("$BASE/videos/7/ms1/Subtitles/3/Stream.srt?k=1", plan.subtitles.single().url)
+    }
+
+    @Test
+    fun `normalizes server addresses`() {
+        assertEquals("http://192.168.1.10:8096/emby", normalizeServerUrl(" 192.168.1.10:8096/ ", ServerKind.EMBY))
+        assertEquals("https://media.example.com/emby", normalizeServerUrl("media.example.com", ServerKind.EMBY))
+        assertEquals("https://media.example.com:443/emby", normalizeServerUrl("media.example.com:443", ServerKind.EMBY))
+        assertEquals("https://media.example.com", normalizeServerUrl("media.example.com/emby/", ServerKind.JELLYFIN))
+        assertEquals("http://10.0.0.5:32400", normalizeServerUrl("10.0.0.5:32400", ServerKind.PLEX))
+        assertEquals("https://media.example.com/emby", normalizeServerUrl("https://media.example.com/emby", ServerKind.EMBY))
+    }
+
+    @Test
+    fun `decodes PascalCase responses`() {
+        val json = """{"Items":[{"Id":"5","Name":"Pilot","Type":"Episode","SeriesName":"Show","IndexNumber":1,
+            "ParentIndexNumber":2,"UserData":{"PlaybackPositionTicks":600000000,"Played":false}}],"TotalRecordCount":1}"""
+        val item = embyJson.decodeFromString<ItemsPage>(json).items.single()
+        assertEquals("Show S2E1", item.title)
+        assertEquals(600_000_000L, item.userData?.playbackPositionTicks)
+    }
+}

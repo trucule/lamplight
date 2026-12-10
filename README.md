@@ -1,0 +1,124 @@
+# Lamplight
+
+A small Android TV client for Emby, Jellyfin and Plex servers. One Kotlin app runs on Google TV and on Fire OS.
+
+This is an independent project. It is not affiliated with or endorsed by Emby, Jellyfin or Plex.
+
+## What it does
+
+- Choose Emby, Jellyfin or Plex on the sign-in screen. Emby and Jellyfin sign in with a username and password. Plex signs in with a code you enter at plex.tv/link.
+- An address with no port, or with port 443, is treated as https.
+- Profiles: every sign-in is saved with its server, and you switch between them without signing in again. Profiles can be on different servers and different kinds of server. Tokens are saved and passwords are not.
+- Home screen with Continue watching, Next up, Recently added and Libraries.
+- Poster cards show a check mark when watched and a bar for partly watched items.
+- One browse screen for every library and for server-wide search, with a search box and a row of filter chips: type, unwatched, favorites, genre, decade and sort.
+- Voice search through a Speak button on devices that have the Android speech recognizer (Google TV). The button is hidden where there is none (Fire OS).
+- Grids load more as you scroll and keep their place when you come back from a detail page.
+- Detail pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.
+- Series pages with seasons and episodes. When an episode ends, the next one starts after a 10 second countdown.
+- Skip intro button while the intro plays, on servers that have intro markers.
+- Live TV: recordings, and a guide with one row per channel covering the next three hours.
+- Music: album grids with the same search and filters, album pages, and album playback that carries on while you browse, with a mini player along the bottom.
+- Playback of the original file when the device can decode it, and server HLS transcoding when it cannot.
+- Audio passthrough for Dolby and DTS when the TV or receiver reports support.
+- Progress reporting, so resume and watched state stay in sync with other Emby clients.
+
+Not included: scheduling recordings, scrolling the guide past three hours, browsing music by artist or playlist, music that keeps playing after you leave the app, photos, Plex live TV, Plex Home user switching, and Emby Connect sign-in.
+
+## What differs by server
+
+| | Emby | Jellyfin | Plex |
+|---|---|---|---|
+| Sign-in | Username and password | Username and password | Link code |
+| Favorites | Yes | Yes | No |
+| Live TV and guide | Yes | Yes | No |
+| Skip intro | Chapter markers | Media segments (10.10 and later) | Intro markers |
+| Direct play decision | Made by the server | Made by the server | Made by the app from the file's codecs |
+| Filter chips | All | All | One item type at a time |
+
+Jellyfin support targets 10.9 and later. Requests use the `Authorization: MediaBrowser` header and no `/emby` prefix, which is what Jellyfin 12 requires.
+
+## Look and feel
+
+- The artwork carries the color. The interface uses five tones: ink, slate, mist, paper and one lamp yellow for progress and the main action on a screen.
+- Type is Barlow, with Barlow Condensed for titles. Both are bundled under the SIL Open Font License (see `FONT-LICENSE.txt`).
+- Home and detail pages put the focused item's backdrop behind the screen, with its title, facts and summary at the top left.
+- Libraries are buttons along the top of Home, next to Search and the profile.
+- Coming Back to a screen puts focus on the card you left. Screens redraw from their last content at once and refresh underneath.
+- A show opens on the season you are in, with a button for the next episode. In the episode row, select plays and holding select opens the episode's page.
+- Errors say what happened and offer Try again.
+
+## Build
+
+1. Install Android Studio and open this folder.
+2. Let Gradle sync. Accept any SDK downloads it asks for.
+3. Run `./gradlew assembleDebug`.
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Install on a TV
+
+1. Turn on developer options.
+   - Fire TV: Settings > My Fire TV > About, then press select on the device name 7 times.
+   - Google TV: Settings > System > About, then press select on the build number 7 times.
+2. Turn on ADB debugging in developer options. Note the device IP address from the network settings.
+3. From the computer:
+
+```
+adb connect <tv-ip>:5555
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Repeat step 3 for each device. Run `adb disconnect` between devices, or pass `-s <tv-ip>:5555` to `adb install`.
+
+## Checks
+
+```
+./gradlew test      # unit tests for stream selection, filters and JSON mapping
+./gradlew detekt    # fails on any function with cyclomatic complexity of 10 or more
+./gradlew check     # both of the above plus Android lint
+```
+
+The complexity limit is set in `config/detekt.yml`.
+
+## Layout
+
+```
+app/src/main/kotlin/com/etducky/lamplight/
+  LamplightApp.kt          app-wide session and API objects
+  MainActivity.kt       hosts the Compose UI
+  data/
+    Models.kt           Emby JSON shapes
+    Session.kt          saved server address and token
+    MediaServer.kt      what every kind of server must provide
+    EmbyServer.kt       Emby and Jellyfin
+    PlexServer.kt       Plex
+    PlexModels.kt       the shape of Plex's answers
+    PlexMapping.kt      translation between Plex's shapes and the app's
+    DeviceProfile.kt    what the device tells the server it can play
+    Browse.kt           filter chips and their translation into query parameters
+    Guide.kt            lays programs out across the guide window
+    Playback.kt         picks direct stream or transcode from the server's answer
+  player/
+    DeviceCodecs.kt     reads decoder and passthrough support from the device
+    Players.kt          shared player setup and progress reports
+    PlayerScreen.kt     video, recordings and live channels, skip intro, next episode
+    MusicPlayer.kt      the app-wide music player
+    NowPlayingScreen.kt full-screen music view
+  ui/
+    Nav.kt              routes
+    Theme.kt            colors, type, and the one button and one card style
+    Focus.kt            remembers where the remote was on each screen
+    Loading.kt          loading, cached redraw, errors with retry
+    Components.kt       artwork, backdrop, poster and landscape cards, rows, grids
+    Paging.kt           page-at-a-time loading and the grid cache
+    Filters.kt          the chip row and its pickers
+    BrowseScreen.kt     search box, voice button, chips and grid
+    MiniPlayer.kt       music bar shown while browsing
+    LoginScreen.kt  ProfilesScreen.kt  HomeScreen.kt  DetailScreen.kt  LiveTvScreen.kt  AlbumScreen.kt
+```
+
+## Known limits
+
+- An audio or subtitle pick is made on the detail page before playback. During a transcode it cannot be changed from inside the player.
+- Plain http is still accepted for servers addressed by another port, such as 8096.

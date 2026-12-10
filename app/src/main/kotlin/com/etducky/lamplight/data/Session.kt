@@ -1,0 +1,81 @@
+package com.etducky.lamplight.data
+
+import android.content.Context
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+/** Server address and saved profiles, kept in app-private preferences. Passwords are never stored. */
+class Session(context: Context) {
+    private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+
+    var serverUrl: String
+        get() = read("server")
+        set(value) = write("server", value)
+
+    var userId: String
+        get() = read("user")
+        set(value) = write("user", value)
+
+    var token: String
+        get() = read("token")
+        set(value) = write("token", value)
+
+    /** Which kind of server the active profile is on. */
+    var kind: ServerKind
+        get() = ServerKind.entries.firstOrNull { it.name == read("kind") } ?: ServerKind.EMBY
+        set(value) = write("kind", value.name)
+
+    val deviceId: String
+        get() = read("device").ifEmpty { UUID.randomUUID().toString().also { write("device", it) } }
+
+    val isLoggedIn: Boolean get() = token.isNotEmpty()
+
+    /** Every user who has signed in on this device and not signed out. */
+    var profiles: List<Profile>
+        get() = runCatching { Json.decodeFromString<List<Profile>>(read("profiles")) }.getOrDefault(emptyList())
+        private set(value) = write("profiles", Json.encodeToString(value))
+
+    val activeName: String get() = profiles.firstOrNull { it.userId == userId }?.name.orEmpty()
+
+    fun signIn(profile: Profile) {
+        profiles = profiles.filterNot { it.userId == profile.userId } + profile
+        activate(profile)
+    }
+
+    fun activate(profile: Profile) {
+        userId = profile.userId
+        token = profile.token
+        serverUrl = profile.serverUrl
+        kind = profile.kind
+    }
+
+    /** Forgets the active profile. Other saved profiles stay. */
+    fun signOut() {
+        profiles = profiles.filterNot { it.userId == userId }
+        token = ""
+        userId = ""
+    }
+
+    private fun read(key: String): String = prefs.getString(key, "").orEmpty()
+
+    private fun write(key: String, value: String) = prefs.edit().putString(key, value).apply()
+}
+
+/**
+ * Turns "media.example.com" into "https://media.example.com". Emby serves its API under /emby,
+ * so that is added for Emby and left off for Jellyfin and Plex.
+ */
+fun normalizeServerUrl(input: String, kind: ServerKind): String {
+    val trimmed = input.trim().trimEnd('/')
+    val withScheme = if ("://" in trimmed) trimmed else "${defaultScheme(trimmed)}://$trimmed"
+    val bare = withScheme.removeSuffix("/emby").removeSuffix("/Emby")
+    return if (kind == ServerKind.EMBY) "$bare/emby" else bare
+}
+
+/** No port, or port 443, means TLS. Any other port, such as 8096 or 32400, is treated as plain http. */
+private fun defaultScheme(address: String): String {
+    val port = address.substringBefore('/').substringAfterLast(':', "")
+    return if (port.isEmpty() || port == "443") "https" else "http"
+}

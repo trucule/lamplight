@@ -1,0 +1,65 @@
+package com.etducky.lamplight.player
+
+import android.content.Context
+import android.view.View
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerView
+import com.etducky.lamplight.LamplightApp
+import com.etducky.lamplight.data.MediaServer
+import com.etducky.lamplight.data.PlaybackEvent
+import com.etducky.lamplight.data.PlaybackReport
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val PROGRESS_INTERVAL_MS = 10_000L
+
+/** A player whose every request carries the server's sign-in headers, so stream URLs never contain a token. */
+@OptIn(UnstableApi::class)
+fun buildPlayer(context: Context, headers: Map<String, String>): ExoPlayer {
+    val http = DefaultHttpDataSource.Factory()
+        .setAllowCrossProtocolRedirects(true)
+        .setDefaultRequestProperties(headers)
+    val sources = DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context, http))
+    return ExoPlayer.Builder(context)
+        .setMediaSourceFactory(sources)
+        .setAudioAttributes(AudioAttributes.DEFAULT, true)
+        .build()
+}
+
+/** The stock Media3 view supplies the D-pad transport controls and the audio and subtitle menus. */
+@OptIn(UnstableApi::class)
+fun playerView(context: Context, player: Player, onControls: (Boolean) -> Unit = {}): PlayerView = PlayerView(context).apply {
+    this.player = player
+    setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { onControls(it == View.VISIBLE) })
+    setShowSubtitleButton(true)
+    keepScreenOn = true
+    isFocusable = true
+    isFocusableInTouchMode = true
+    post { requestFocus() }
+}
+
+/** Reports the start, then a progress update every few seconds until the caller is cancelled. */
+suspend fun reportWhilePlaying(api: MediaServer, current: () -> PlaybackReport) {
+    quietly { api.report(PlaybackEvent.START, current()) }
+    while (true) {
+        delay(PROGRESS_INTERVAL_MS)
+        quietly { api.report(PlaybackEvent.PROGRESS, current()) }
+    }
+}
+
+/** Sent from the app scope because the screen that was playing is already gone. */
+fun LamplightApp.reportStopped(report: PlaybackReport) {
+    scope.launch { quietly { api.report(PlaybackEvent.STOPPED, report) } }
+}
+
+/** A failed report must never interrupt playback. */
+private suspend fun quietly(block: suspend () -> Unit) {
+    runCatching { block() }
+}
