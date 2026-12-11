@@ -14,6 +14,7 @@ private const val CODE_FROM = 100_000
 private const val CODE_TO = 999_999
 
 /** What a request to the phone page gets back, and the search text it carried, if any. */
+@DoNotMutate
 data class PhoneReply(val response: String, val text: String? = null)
 
 /**

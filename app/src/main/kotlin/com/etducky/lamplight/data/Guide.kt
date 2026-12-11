@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.Instant
 
 /** One cell of a guide row. A null program is a stretch with no guide data. */
+@DoNotMutate
 data class GuideSlot(val program: Item?, val minutes: Int)
 
 fun parseInstant(text: String?): Instant? = text?.let { runCatching { Instant.parse(it) }.getOrNull() }

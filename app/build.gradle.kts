@@ -94,6 +94,7 @@ dependencies {
     implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
+    testImplementation(libs.ktor.client.mock)
 }
 
 // Mutation testing: PIT changes the logic one small piece at a time and checks that a test notices.

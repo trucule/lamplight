@@ -1,5 +1,6 @@
 package com.etducky.lamplight.data
 
+@DoNotMutate
 data class ExternalSubtitle(val url: String, val mimeType: String, val language: String?, val label: String?)
 
 /** Everything the player needs to start a stream and report on it. */

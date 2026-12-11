@@ -27,18 +27,23 @@ fun formatRuntime(ticks: Long): String {
 // Property names are camelCase here and PascalCase on the wire. See embyJson in EmbyServer.kt.
 // Plex answers are translated into these same shapes in PlexMapping.kt.
 
+@DoNotMutate
 @Serializable
 data class LoginRequest(val username: String, val pw: String)
 
+@DoNotMutate
 @Serializable
 data class AuthResult(val user: User, val accessToken: String)
 
+@DoNotMutate
 @Serializable
 data class User(val id: String, val name: String = "")
 
+@DoNotMutate
 @Serializable
 data class ItemsPage(val items: List<Item> = emptyList(), val totalRecordCount: Int = 0)
 
+@DoNotMutate
 @Serializable
 data class UserData(
     val playbackPositionTicks: Long = 0,
@@ -46,6 +51,7 @@ data class UserData(
     val isFavorite: Boolean = false,
 )
 
+@DoNotMutate
 @Serializable
 data class Item(
     val id: String = "",
@@ -85,8 +91,10 @@ data class Item(
 )
 
 /** A titled row of items, such as "Because you watched Northbound". */
+@DoNotMutate
 data class Shelf(val title: String, val items: List<Item>)
 
+@DoNotMutate
 @Serializable
 data class Chapter(val startPositionTicks: Long = 0, val markerType: String? = null)
 
@@ -170,6 +178,7 @@ val Item.progress: Float
 val Item.title: String
     get() = if (isEpisode) listOfNotNull(seriesName, episodeCode).joinToString(" ").ifEmpty { name } else name
 
+@DoNotMutate
 @Serializable
 data class PlaybackInfoRequest(
     val deviceProfile: JsonObject,
@@ -179,6 +188,7 @@ data class PlaybackInfoRequest(
     val mediaSourceId: String? = null,
 )
 
+@DoNotMutate
 @Serializable
 data class PlaybackInfo(val mediaSources: List<MediaSource> = emptyList(), val playSessionId: String? = null)
 
@@ -220,6 +230,7 @@ data class MediaStream(
     val label: String get() = displayTitle ?: language ?: "Track $index"
 }
 
+@DoNotMutate
 @Serializable
 data class PlaybackReport(
     val itemId: String,

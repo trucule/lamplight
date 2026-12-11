@@ -12,9 +12,11 @@ val plexJson = Json {
     coerceInputValues = true
 }
 
+@DoNotMutate
 @Serializable
 data class PlexEnvelope(@SerialName("MediaContainer") val container: PlexContainer = PlexContainer())
 
+@DoNotMutate
 @Serializable
 data class PlexContainer(
     val size: Int = 0,
@@ -24,13 +26,16 @@ data class PlexContainer(
     @SerialName("Hub") val hubs: List<PlexHub> = emptyList(),
 )
 
+@DoNotMutate
 @Serializable
 data class PlexHub(@SerialName("Metadata") val metadata: List<PlexMeta> = emptyList())
 
 /** A library section, or a tag such as a genre. */
+@DoNotMutate
 @Serializable
 data class PlexDirectory(val key: String = "", val title: String = "", val type: String = "")
 
+@DoNotMutate
 @Serializable
 data class PlexMeta(
     val ratingKey: String = "",
@@ -59,6 +64,7 @@ data class PlexMeta(
     @SerialName("Marker") val markers: List<PlexMarker> = emptyList(),
 )
 
+@DoNotMutate
 @Serializable
 data class PlexMedia(
     val videoResolution: String? = null,
@@ -69,10 +75,12 @@ data class PlexMedia(
     @SerialName("Part") val parts: List<PlexPart> = emptyList(),
 )
 
+@DoNotMutate
 @Serializable
 data class PlexPart(val key: String = "", @SerialName("Stream") val streams: List<PlexStream> = emptyList())
 
 /** streamType is 1 for video, 2 for audio and 3 for subtitles. A subtitle with a key is a separate file. */
+@DoNotMutate
 @Serializable
 data class PlexStream(
     val id: Int = -1,
@@ -86,15 +94,19 @@ data class PlexStream(
 )
 
 /** Offsets are in milliseconds. */
+@DoNotMutate
 @Serializable
 data class PlexMarker(val type: String = "", val startTimeOffset: Long = 0, val endTimeOffset: Long = 0)
 
+@DoNotMutate
 @Serializable
 data class PlexPin(val id: Long = 0, val code: String = "", val authToken: String? = null)
 
+@DoNotMutate
 @Serializable
 data class PlexUser(val id: Long = 0, val username: String? = null, val title: String? = null)
 
+@DoNotMutate
 @Serializable
 data class PlexResource(
     val name: String = "",
@@ -104,5 +116,6 @@ data class PlexResource(
     val connections: List<PlexConnection> = emptyList(),
 )
 
+@DoNotMutate
 @Serializable
 data class PlexConnection(val uri: String = "", val local: Boolean = false, val relay: Boolean = false)

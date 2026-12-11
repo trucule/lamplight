@@ -45,6 +45,7 @@ private val SUBTITLE_MIME = mapOf(
 )
 
 /** Where an item's pictures live on a Plex server. Emby and Jellyfin find pictures by item id instead. */
+@DoNotMutate
 data class ArtPaths(val poster: String?, val wide: String?, val backdrop: String?)
 
 fun PlexDirectory.toLibrary(): Item? = COLLECTION_TYPES[type]?.let {

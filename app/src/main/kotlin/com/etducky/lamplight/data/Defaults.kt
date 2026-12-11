@@ -1,6 +1,7 @@
 package com.etducky.lamplight.data
 
 /** A language to prefer, with the codes servers and files use for it. */
+@DoNotMutate
 data class Language(val name: String, val codes: Set<String>)
 
 val LANGUAGES = listOf(
@@ -23,6 +24,7 @@ val LANGUAGES = listOf(
 const val NO_SUBTITLES = "Off"
 
 /** Language names from [LANGUAGES]. Empty leaves the pick to the server. Subtitles may also be [NO_SUBTITLES]. */
+@DoNotMutate
 data class TrackDefaults(val audio: String = "", val subtitles: String = "")
 
 /**

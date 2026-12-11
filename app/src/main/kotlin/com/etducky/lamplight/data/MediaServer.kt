@@ -1,6 +1,7 @@
 package com.etducky.lamplight.data
 
 /** The kinds of server the app can talk to. The label is what the sign-in screen shows. */
+@DoNotMutate
 enum class ServerKind(val label: String) {
     EMBY("Emby"),
     JELLYFIN("Jellyfin"),
@@ -8,6 +9,7 @@ enum class ServerKind(val label: String) {
 }
 
 /** What this device can decode or pass through, in the codec names Emby and Jellyfin use. */
+@DoNotMutate
 data class DeviceCodecs(val video: Set<String>, val audio: Set<String>) {
     companion object {
         /** Claims no decoders at all, which makes every server convert the stream to plain H.264 and AAC. */
@@ -15,15 +17,18 @@ data class DeviceCodecs(val video: Set<String>, val audio: Set<String>) {
     }
 }
 
+@DoNotMutate
 enum class PlaybackEvent { START, PROGRESS, STOPPED }
 
 /** A short code the user types at a web page to connect an account, as Plex does on TVs. */
+@DoNotMutate
 data class LinkCode(val id: String, val code: String, val url: String)
 
 /**
  * A server a linked account can use: its own, or one a friend shares with it. Addresses are in
  * the order to try them.
  */
+@DoNotMutate
 data class LinkedServer(
     val name: String,
     val owned: Boolean,

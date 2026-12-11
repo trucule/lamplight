@@ -39,6 +39,7 @@ private val seerrJson = Json {
 }
 
 /** Where a title stands on the requests server. */
+@DoNotMutate
 enum class RequestState(val label: String) {
     AVAILABLE("On your server"),
     REQUESTED("Requested"),
@@ -54,12 +55,15 @@ private val STATES = mapOf(
 )
 
 /** What a card needs to know about a title from the requests server. */
+@DoNotMutate
 data class RequestInfo(val state: RequestState, val libraryId: String?)
 
+@DoNotMutate
 @Serializable
 data class SeerrPage(val page: Int = 1, val totalPages: Int = 1, val results: List<SeerrTitle> = emptyList())
 
 /** A genre or a streaming service, as the requests server lists them. */
+@DoNotMutate
 @Serializable
 data class SeerrNamed(val id: Int = 0, val name: String = "", val displayPriority: Int = 0)
 
@@ -81,6 +85,7 @@ data class DiscoverFilter(
 }
 
 /** What a kind of title can be filtered by. */
+@DoNotMutate
 data class DiscoverOptions(val genres: List<SeerrNamed>, val services: List<SeerrNamed>)
 
 /** With only "on my server" chosen, everything trending is searched. Any other filter lists one kind. */
@@ -103,6 +108,7 @@ fun discoverParameters(filter: DiscoverFilter, page: Int, region: String): Map<S
 fun matching(titles: List<SeerrTitle>, filter: DiscoverFilter): List<Item> =
     titles.filter { !filter.onServer || it.state() == RequestState.AVAILABLE }.map { it.toItem() }
 
+@DoNotMutate
 @Serializable
 data class SeerrTitle(
     val id: Int = 0,
@@ -118,6 +124,7 @@ data class SeerrTitle(
 )
 
 /** The library id is filled in once the title is on the media server. Its name depends on the server kind. */
+@DoNotMutate
 @Serializable
 data class SeerrMediaInfo(
     val status: Int = 1,
@@ -138,27 +145,35 @@ data class SeerrSettings(
     fun takes4k(mediaType: String): Boolean = if (mediaType == "tv") series4kEnabled else movie4kEnabled
 }
 
+@DoNotMutate
 @Serializable
 private data class SeerrError(val message: String? = null)
 
+@DoNotMutate
 @Serializable
 private data class SeerrLocalLogin(val email: String, val password: String)
 
+@DoNotMutate
 @Serializable
 private data class SeerrRequests(val results: List<SeerrRequest> = emptyList())
 
+@DoNotMutate
 @Serializable
 private data class SeerrRequest(val media: SeerrRequestMedia = SeerrRequestMedia())
 
+@DoNotMutate
 @Serializable
 private data class SeerrRequestMedia(val tmdbId: Int = 0, val mediaType: String = "")
 
+@DoNotMutate
 @Serializable
 private data class SeerrLogin(val username: String, val password: String)
 
+@DoNotMutate
 @Serializable
 private data class SeerrPlexLogin(val authToken: String)
 
+@DoNotMutate
 @Serializable
 private data class SeerrNewRequest(val mediaType: String, val mediaId: Int, val seasons: String? = null, val is4k: Boolean = false)
 

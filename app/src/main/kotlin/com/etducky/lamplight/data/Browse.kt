@@ -6,6 +6,7 @@ private const val DECADE_YEARS = 10
 private val LIBRARY_TYPES = listOf("Movie", "Series", "Video")
 private val SEARCH_TYPES = LIBRARY_TYPES + "Episode"
 
+@DoNotMutate
 enum class SortOption(val label: String, val sortBy: String, val order: String) {
     NAME("A to Z", "SortName", "Ascending"),
     ADDED("Recently added", "DateCreated", "Descending"),
@@ -27,6 +28,7 @@ data class ItemFilter(
 }
 
 /** Everything that decides which items a grid shows. A null parent means the whole server. */
+@DoNotMutate
 data class BrowseQuery(
     val parentId: String?,
     val term: String = "",

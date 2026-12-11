@@ -37,6 +37,7 @@ private val GUIDE_AHEAD = Duration.ofHours(12)
 private val ATTRIBUTE = Regex("""([\w-]+)="([^"]*)"""")
 private val XMLTV_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z")
 
+@DoNotMutate
 @Serializable
 data class Playlist(val name: String, val playlistUrl: String, val guideUrl: String = "")
 
@@ -51,8 +52,10 @@ data class PlaylistChannel(
     fun toItem() = Item(id = id, name = name, type = "TvChannel")
 }
 
+@DoNotMutate
 data class GuideEntry(val channel: String, val start: Instant, val end: Instant, val title: String = "")
 
+@DoNotMutate
 class PlaylistData(val channels: List<PlaylistChannel>, val programs: List<Item>)
 
 /** Reads the channels out of an M3U playlist. A channel is an #EXTINF line followed by its address. */

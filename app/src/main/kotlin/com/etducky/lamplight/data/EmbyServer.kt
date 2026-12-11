@@ -42,6 +42,7 @@ val embyJson = Json {
     namingStrategy = JsonNamingStrategy { _, _, name -> name.replaceFirstChar { it.uppercase() } }
 }
 
+@DoNotMutate
 @Serializable
 private data class Recommendation(
     val baselineItemName: String? = null,
@@ -49,9 +50,11 @@ private data class Recommendation(
     val items: List<Item> = emptyList(),
 )
 
+@DoNotMutate
 @Serializable
 private data class MediaSegments(val items: List<MediaSegment> = emptyList())
 
+@DoNotMutate
 @Serializable
 private data class MediaSegment(val type: String = "", val startTicks: Long = 0, val endTicks: Long = 0)
 
