@@ -166,6 +166,7 @@ private fun LiveTvBar(tv: LiveTv, filter: ChannelFilter, signedIn: Boolean, open
                 PickerChip<String>("Group", group, "All", tv.groups.map { it to it }) { onChange(filter.copy(group = it)) }
             }
             if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Playlists") }
+            if (BuildConfig.KIOSK) PillButton(onClick = { open(APPS) }) { Text("Apps") }
             if (deviceScreenOffered()) PillButton(onClick = { open(DEVICE) }) { Text("This device") }
             if (!signedIn) PillButton(onClick = { open(LOGIN) }) { Text("Add a media server") }
         }

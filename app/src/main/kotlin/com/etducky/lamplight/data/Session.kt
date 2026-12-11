@@ -68,6 +68,11 @@ class Session(context: Context) {
         get() = read("startAtBoot") == "true"
         set(value) = write("startAtBoot", value.toString())
 
+    /** The apps picked for the Apps section, by package name, in the order they were picked. */
+    var chosenApps: List<String>
+        get() = read("chosenApps").split('\n').filter { it.isNotEmpty() }
+        set(value) = write("chosenApps", value.joinToString("\n"))
+
     var menuOrder: List<String>
         get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
         set(value) = write("menuOrder", value.joinToString("\n"))

@@ -5,12 +5,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import com.etducky.lamplight.data.InstalledApp
+import com.etducky.lamplight.data.launchableApps
 
 private const val HOME_ALIAS = "com.etducky.lamplight.HomeAlias"
 private const val FIRE_TV = "amazon.hardware.fire_tv"
+private val LAUNCHER_CATEGORIES = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
 
 /** The parts of opening at power-on and kiosk mode that have to ask Android. */
 object DeviceModes {
@@ -44,6 +48,27 @@ object DeviceModes {
     fun homeApps(context: Context): List<String> {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         return context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }
+    }
+
+    /** Apps with an entry on a television home screen or an ordinary one. Android only tells a build that declares it wants to know. */
+    fun installedApps(context: Context): List<InstalledApp> {
+        val packages = context.packageManager
+        val found = LAUNCHER_CATEGORIES.flatMap { category ->
+            packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+        }
+        return launchableApps(found.map { InstalledApp(it.activityInfo.packageName, it.loadLabel(packages).toString()) }, context.packageName)
+    }
+
+    /** The wide banner a television app supplies, or its ordinary icon. */
+    fun appPicture(context: Context, appPackage: String): Drawable? = runCatching {
+        context.packageManager.getApplicationBanner(appPackage) ?: context.packageManager.getApplicationIcon(appPackage)
+    }.getOrNull()
+
+    /** False when the app could not be opened, for instance because it was uninstalled a moment ago. */
+    fun openApp(context: Context, appPackage: String): Boolean {
+        val packages = context.packageManager
+        val intent = packages.getLeanbackLaunchIntentForPackage(appPackage) ?: packages.getLaunchIntentForPackage(appPackage)
+        return intent != null && runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
     fun openSettings(context: Context) {

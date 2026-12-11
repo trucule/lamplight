@@ -40,6 +40,7 @@ import com.etducky.lamplight.data.DiscoverFilter
 import com.etducky.lamplight.data.arrangeMenu
 import com.etducky.lamplight.data.matching
 import com.etducky.lamplight.data.moveMenuEntry
+import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.facts
 import com.etducky.lamplight.data.title
@@ -138,12 +139,12 @@ private data class MenuEntry(val key: String, val label: String, val route: Stri
  * Live TV is one entry of its own, whether the channels come from the media server, from playlists
  * or from both. The server's own live TV library is folded into it.
  */
-private fun menuEntries(libraries: List<Item>, hasPlaylists: Boolean): List<MenuEntry> {
+private fun menuEntries(libraries: List<Item>, hasPlaylists: Boolean, hasApps: Boolean): List<MenuEntry> {
     val (liveTv, others) = libraries.partition { it.collectionType == LIVE_TV_COLLECTION }
     val live = MenuEntry("livetv", "Live TV", LIVE_TV).takeIf { liveTv.isNotEmpty() || hasPlaylists }
     return listOf(MenuEntry("search", "Search", BROWSE_ALL)) +
         others.map { MenuEntry("library/${it.id}", it.name, routeFor(it)) } +
-        listOfNotNull(live, MenuEntry("discover", "Discover", DISCOVER))
+        listOfNotNull(live, MenuEntry("discover", "Discover", DISCOVER), MenuEntry("apps", "Apps", APPS).takeIf { hasApps })
 }
 
 private const val LIVE_TV_COLLECTION = "livetv"
@@ -159,7 +160,7 @@ private val PLACE_KEYS = setOf(Key.Back, Key.DirectionUp, Key.DirectionDown)
 private fun TopBar(libraries: List<Item>, open: (String) -> Unit) {
     val session = app().session
     val hasPlaylists = app().playlists.hasPlaylists
-    val entries = remember(libraries, hasPlaylists) { menuEntries(libraries, hasPlaylists).associateBy { it.key } }
+    val entries = remember(libraries, hasPlaylists) { menuEntries(libraries, hasPlaylists, BuildConfig.KIOSK).associateBy { it.key } }
     var order by remember(entries) { mutableStateOf(arrangeMenu(entries.keys.toList(), session.menuOrder)) }
     var carried by remember { mutableStateOf<String?>(null) }
     val move: (String, Int) -> Unit = { key, step ->

@@ -58,6 +58,7 @@ fun LoginScreen(onSignedIn: () -> Unit, open: (String) -> Unit) {
             PasswordSignIn(api, server, onSignedIn)
         }
         if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
+        if (BuildConfig.KIOSK) PillButton(onClick = { open(APPS) }) { Text("Apps") }
         if (deviceScreenOffered()) PillButton(onClick = { open(DEVICE) }) { Text("This device") }
     }
 }
