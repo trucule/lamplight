@@ -22,6 +22,7 @@ import com.etducky.lamplight.player.PlayerScreen
 
 const val LOGIN = "login"
 const val PLAYLISTS = "playlists"
+const val DEVICE = "device"
 private const val HOME = "home"
 const val LIVE_TV = "livetv"
 private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}/{version}/{convert}"
@@ -88,6 +89,7 @@ fun AppNav() {
             composable(LOGIN) { RememberFocus { LoginScreen(onSignedIn = restart, open = open) } }
             composable(PROFILES) { RememberFocus { ProfilesScreen(onSwitched = restart, open = open, onSignedOut = restart) } }
             composable(PLAYLISTS) { RememberFocus { PlaylistsScreen(onChanged = restart) } }
+            composable(DEVICE) { RememberFocus { DeviceScreen() } }
             composable(HOME) { RememberFocus { HomeScreen(open) } }
             composable(BROWSE_ALL) { RememberFocus { BrowseScreen(parentId = null, music = false, open = open) } }
             composable("library/{id}") { RememberFocus { BrowseScreen(it.arg("id"), music = false, open = open) } }

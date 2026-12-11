@@ -46,6 +46,7 @@ fun ProfilesScreen(onSwitched: () -> Unit, open: (String) -> Unit, onSignedOut: 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(onClick = { open(LOGIN) }, modifier = Modifier.initialFocus()) { Text("Add a server or profile") }
             if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
+            if (deviceScreenOffered()) PillButton(onClick = { open(DEVICE) }) { Text("This device") }
             if (session.isLoggedIn) {
                 PillButton(onClick = {
                     session.signOut()

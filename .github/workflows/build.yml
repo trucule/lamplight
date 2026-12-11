@@ -32,6 +32,7 @@ jobs:
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$aapt2" dump badging lamplight-github-playlists.apk | grep "^package: name='com.etducky.lamplight.full' "
           "$aapt2" dump xmltree --file AndroidManifest.xml lamplight-github-playlists.apk | grep -A2 "lamplight.playlists"
+          "$aapt2" dump xmltree --file AndroidManifest.xml lamplight-github-playlists.apk | grep "BootReceiver\|HomeAlias\|RECEIVE_BOOT_COMPLETED"
       - uses: actions/upload-artifact@v4
         with:
           name: lamplight-github-playlists

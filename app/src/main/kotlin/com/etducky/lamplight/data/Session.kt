@@ -63,6 +63,11 @@ class Session(context: Context) {
         get() = read("liveTvFavoritesOnly") == "true"
         set(value) = write("liveTvFavoritesOnly", value.toString())
 
+    /** Whether to open the app after the device restarts. Off unless turned on from the device screen. */
+    var startAtBoot: Boolean
+        get() = read("startAtBoot") == "true"
+        set(value) = write("startAtBoot", value.toString())
+
     var menuOrder: List<String>
         get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
         set(value) = write("menuOrder", value.joinToString("\n"))

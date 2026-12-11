@@ -27,7 +27,6 @@ import com.etducky.lamplight.ui.AppTheme
 import com.etducky.lamplight.ui.LocalIsTv
 import com.etducky.lamplight.ui.fitScale
 
-private const val FIRE_TV = "amazon.hardware.fire_tv"
 
 class MainActivity : ComponentActivity() {
     private var stage: VideoStage? = null
@@ -52,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
     private fun isTelevision(): Boolean {
         val mode = getSystemService(UiModeManager::class.java)?.currentModeType
-        return mode == Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature(FIRE_TV)
+        return mode == Configuration.UI_MODE_TYPE_TELEVISION || DeviceModes.isFireTv(this)
     }
 
     /** A tablet or phone shows the app full screen. The bars come back for a moment on a swipe from the edge. */

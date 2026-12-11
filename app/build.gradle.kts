@@ -22,6 +22,8 @@ android {
         // own so that neither store will take it as an update to the listed app.
         val playlists = System.getenv("STORE_KEYSTORE").isNullOrEmpty()
         buildConfigField("boolean", "IPTV", playlists.toString())
+        // Opening at power-on and kiosk mode come with the same builds. Their manifest entries are in src/full.
+        buildConfigField("boolean", "DEVICE_MODES", playlists.toString())
         resValue("string", "app_name", if (playlists) "Lamplight With IPTV" else "Lamplight")
         manifestPlaceholders["playlists"] = if (playlists) "included" else "left-out"
         if (playlists) {
@@ -53,6 +55,10 @@ android {
 
     // The release build is what gets installed. A debug build of a Compose app runs several times
     // slower, which shows as laggy focus and scrolling on a Chromecast.
+    if (System.getenv("STORE_KEYSTORE").isNullOrEmpty()) {
+        listOf("debug", "release").forEach { sourceSets.getByName(it).manifest.srcFile("src/full/AndroidManifest.xml") }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
