@@ -34,7 +34,9 @@ import com.etducky.lamplight.data.UserData
 import com.etducky.lamplight.data.episodeCode
 import com.etducky.lamplight.data.facts
 import com.etducky.lamplight.data.formatTicks
+import com.etducky.lamplight.data.ownSeriesId
 import com.etducky.lamplight.data.resumeTicks
+import com.etducky.lamplight.data.similarSource
 import com.etducky.lamplight.data.streamsOf
 import com.etducky.lamplight.data.timeLeft
 import com.etducky.lamplight.data.title
@@ -42,7 +44,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 private val TEXT_COLUMN = 620.dp
-private val DETAIL_TOP = 150.dp
+private val DETAIL_TOP = 100.dp
 
 @Composable
 fun DetailScreen(itemId: String, open: (String) -> Unit) {
@@ -56,13 +58,13 @@ fun DetailScreen(itemId: String, open: (String) -> Unit) {
 
 /**
  * A movie or a single episode. The picture fills the screen, everything you can do sits at the
- * left, and titles like it wait one press down.
+ * left, and titles like it wait one press down. An episode also offers the way to its series.
  */
 @Composable
 private fun VideoDetail(item: Item, open: (String) -> Unit, onChanged: () -> Unit) {
     val api = app().api
     var choice by remember(item.id) { mutableStateOf(TrackChoice()) }
-    val similar by rememberLoad(item.id, cacheKey = "similar/${item.id}") { api.similar(item.id) }
+    val similar by rememberLoad(item.similarSource, cacheKey = "similar/${item.similarSource}") { api.similar(item.similarSource) }
     Box(Modifier.fillMaxSize()) {
         Backdrop(item)
         LazyColumn(contentPadding = PaddingValues(top = DETAIL_TOP, bottom = 24.dp)) {
@@ -121,6 +123,7 @@ private fun PlayButtons(item: Item, choice: TrackChoice, open: (String) -> Unit)
         } else {
             PillButton(onClick = { open(playerRoute(item.id, 0, choice)) }, modifier = focused, primary = true) { Text("Play") }
         }
+        item.ownSeriesId?.let { series -> PillButton(onClick = { open(itemRoute(series)) }) { Text("Go to series") } }
     }
 }
 
@@ -166,20 +169,26 @@ private suspend fun loadSeries(api: MediaServer, seriesId: String): SeriesData =
     SeriesData(seasons.await(), nextUp.await())
 }
 
-/** A show opens on the season you are in, with the next episode ready under the remote. */
+/** A show opens on the season you are in, with the next episode ready under the remote. Shows like it are below the episodes. */
 @Composable
 private fun SeriesDetail(series: Item, open: (String) -> Unit) {
     val api = app().api
     val load by rememberLoad(series.id, cacheKey = "series/${series.id}") { loadSeries(api, series.id) }
+    val similar by rememberLoad(series.id, cacheKey = "similar/${series.id}") { api.similar(series.id) }
     Box(Modifier.fillMaxSize()) {
         Backdrop(series)
         LoadView(load) { data ->
             val current = data.seasons.firstOrNull { it.id == data.nextUp?.seasonId } ?: data.seasons.firstOrNull()
             var selected by remember(series.id) { mutableStateOf(current) }
-            Column(Modifier.fillMaxSize().padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SeriesHeader(series, data.nextUp, open)
-                SeasonTabs(data.seasons, selected, onSelect = { selected = it })
-                selected?.let { EpisodeRow(series.id, it.id, data.nextUp?.id, open) }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 36.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item { SeriesHeader(series, data.nextUp, open) }
+                item { SeasonTabs(data.seasons, selected, onSelect = { selected = it }) }
+                item { selected?.let { EpisodeRow(series.id, it.id, data.nextUp?.id, open) } }
+                item { ItemRow("More like this", (similar as? Load.Ready)?.value.orEmpty(), open) }
             }
         }
     }

@@ -184,6 +184,19 @@ class LogicTest {
     }
 
     @Test
+    fun `an episode leads to its series and borrows its look-alikes`() {
+        val episode = Item(id = "e1", type = "Episode", seriesId = "s1")
+        assertEquals("s1", episode.ownSeriesId)
+        assertEquals("s1", episode.similarSource)
+        val orphan = Item(id = "e2", type = "Episode")
+        assertNull(orphan.ownSeriesId)
+        assertEquals("e2", orphan.similarSource)
+        val movie = Item(id = "m1", type = "Movie", seriesId = "s9")
+        assertNull(movie.ownSeriesId)
+        assertEquals("m1", movie.similarSource)
+    }
+
+    @Test
     fun `the next episode follows the current one`() {
         val episodes = listOf(Item(id = "a"), Item(id = "b"), Item(id = "c"))
         assertEquals("b", nextAfter(episodes, "a")?.id)

@@ -152,6 +152,12 @@ fun bitrateFor(maxHeight: Int): Int =
 
 val Item.isEpisode: Boolean get() = type == "Episode"
 
+/** The series an episode belongs to, when the server says which. Null for anything else. */
+val Item.ownSeriesId: String? get() = seriesId.takeIf { isEpisode }
+
+/** The title to ask the server about for "More like this". Single episodes have no look-alikes, so an episode asks for its series. */
+val Item.similarSource: String get() = ownSeriesId ?: id
+
 val Item.episodeCode: String? get() = indexNumber?.let { "S${parentIndexNumber ?: 1}E$it" }
 
 val Item.resumeTicks: Long get() = userData?.playbackPositionTicks ?: 0L
