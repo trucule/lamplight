@@ -31,7 +31,7 @@ The account and server names in these pictures are placeholders.
 - Home screen with Continue watching, Next up, Recently added and Libraries.
 - Poster cards show a check mark when watched and a bar for partly watched items.
 - One browse screen for every library and for server-wide search, with a search box and a row of filter chips: type, unwatched, favorites, genre, decade and sort.
-- Voice search through a microphone button beside each search box, on devices that have the Android speech recognizer (Google TV). Fire OS does not offer voice input to apps, and the button says so there.
+- Voice search through a microphone button beside each search box. Devices with the Android speech recognizer (Google TV, phones, tablets) listen directly. Fire OS does not offer voice input to apps, so there the button shows a QR code and address for a page to open on a phone on the same Wi-Fi. What is typed or spoken on the phone becomes the search. The page is served only while that panel is open, takes search text only, and its address carries a fresh random code each time.
 - Picture options during playback: resolution, frame rate and version. Press Menu, or press Up while the player's controls are hidden. The server converts the stream to fit.
 - Default audio and subtitle languages, set on the Profiles screen, replace the track a file or server marks as default. The audio track can also be changed during playback from the same options panel.
 - Tablets and phones: the same screens work by touch, in landscape. Screens shorter than a television picture are drawn smaller so whole layouts fit. This part is new and less tested than the television side.

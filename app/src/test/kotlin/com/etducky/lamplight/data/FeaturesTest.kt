@@ -3,6 +3,7 @@ package com.etducky.lamplight.data
 import kotlinx.serialization.json.jsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -108,5 +109,15 @@ class FeaturesTest {
         assertEquals(SUBTITLES_OFF, TrackChoice().withDefaults(streams, TrackDefaults(subtitles = NO_SUBTITLES)).subtitleIndex)
         assertEquals(TrackChoice(), TrackChoice().withDefaults(streams, TrackDefaults(audio = "Korean")))
         assertEquals(TrackChoice(), TrackChoice().withDefaults(streams, TrackDefaults()))
+    }
+
+    @Test
+    fun `the phone page takes search text only at the address with its code`() {
+        assertTrue(phoneReply("GET /123456/ HTTP/1.1", "123456").response.startsWith("HTTP/1.1 200"))
+        assertEquals("blade runner", phoneReply("GET /123456/q?t=blade%20runner HTTP/1.1", "123456").text)
+        assertNull(phoneReply("GET /000000/q?t=x HTTP/1.1", "123456").text)
+        assertTrue(phoneReply("GET / HTTP/1.1", "123456").response.startsWith("HTTP/1.1 404"))
+        assertTrue(phoneReply("", "123456").response.startsWith("HTTP/1.1 404"))
+        assertEquals(100, phoneReply("GET /123456/q?t=" + "a".repeat(300) + " HTTP/1.1", "123456").text!!.length)
     }
 }
