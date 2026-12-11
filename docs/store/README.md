@@ -40,9 +40,16 @@ Then add three secrets under the repository's Settings, Secrets and variables, A
 - `STORE_PASSWORD`: the password you chose
 - `STORE_KEY_ALIAS`: `lamplight`
 
-Run the "Store build" workflow from the Actions tab. Its `lamplight-store` artifact holds `app-release.aab` for Google Play and `app-release.apk` for Amazon. Each run gets a higher version code.
+Run the "Store build" workflow from the Actions tab. Its `lamplight-store` artifact holds `lamplight-store.aab` for Google Play and `lamplight-store.apk` for Amazon. Each run gets a higher version code.
 
-A store build cannot be installed over a test build, because the two are signed with different keys. Uninstall the test build first: `adb uninstall com.etducky.lamplight`.
+Only files named `lamplight-store` go to a store. Four things keep a build with live TV playlists out:
+
+- A build made without the store key has the package name `com.etducky.lamplight.full`. Both stores refuse a file whose package name differs from the listing.
+- The store workflow has no option to include playlists.
+- The store workflow checks the finished APK and bundle, and fails if the package name is wrong or playlists are present.
+- The file from the ordinary build is named `lamplight-github-playlists.apk`, the app is labelled "Lamplight (GitHub)", and the Profiles screen says which kind of build is running.
+
+Because the package names differ, the store build and the GitHub build install side by side, each with its own sign-ins and settings.
 
 ## Listing text
 

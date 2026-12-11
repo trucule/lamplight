@@ -17,10 +17,17 @@ android {
         // Stores refuse an upload whose number is not higher than the last, so store builds count up by themselves.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
-        // Playlists for live TV are left out of the builds that go to the app stores. Everything
-        // built without the store key has them, and LAMPLIGHT_IPTV can say otherwise either way.
-        val playlists = System.getenv("LAMPLIGHT_IPTV")?.toBooleanStrictOrNull() ?: System.getenv("STORE_KEYSTORE").isNullOrEmpty()
+        // There are two kinds of build. A store build is signed with the store key and has no
+        // live TV playlists. Every other build has playlists, and carries a package name of its
+        // own so that neither store will take it as an update to the listed app.
+        val playlists = System.getenv("STORE_KEYSTORE").isNullOrEmpty()
         buildConfigField("boolean", "IPTV", playlists.toString())
+        resValue("string", "app_name", if (playlists) "Lamplight (GitHub)" else "Lamplight")
+        manifestPlaceholders["playlists"] = if (playlists) "included" else "left-out"
+        if (playlists) {
+            applicationIdSuffix = ".full"
+            versionNameSuffix = "-github"
+        }
     }
 
     // Test builds are signed with the key in the repository so each build can be installed over the

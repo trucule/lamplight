@@ -26,8 +26,13 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Build APK
-        run: ./gradlew assembleRelease
+        run: |
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk lamplight-github-playlists.apk
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging lamplight-github-playlists.apk | grep "^package: name='com.etducky.lamplight.full' "
+          "$aapt2" dump xmltree --file AndroidManifest.xml lamplight-github-playlists.apk | grep -A2 "lamplight.playlists"
       - uses: actions/upload-artifact@v4
         with:
-          name: lamplight
-          path: app/build/outputs/apk/release/app-release.apk
+          name: lamplight-github-playlists
+          path: lamplight-github-playlists.apk

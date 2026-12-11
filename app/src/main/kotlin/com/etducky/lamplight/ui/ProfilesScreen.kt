@@ -55,12 +55,17 @@ fun ProfilesScreen(onSwitched: () -> Unit, open: (String) -> Unit, onSignedOut: 
         }
         TrackDefaultPickers(session)
         Text(PRIVACY_NOTE, color = Mist, style = MaterialTheme.typography.bodySmall)
+        Text(BUILD_NOTE, color = Mist, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 /** Televisions have no browser to open a link in, so the address is shown to be read. */
 private const val PRIVACY_NOTE =
     "Lamplight collects no data. Privacy policy: github.com/trucule/lamplight/blob/main/PRIVACY.md"
+
+private val BUILD_NOTE =
+    "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}). " +
+        if (BuildConfig.IPTV) "GitHub build with live TV playlists. Not for app stores." else "App store build."
 
 /**
  * The languages to start every title in, on every server. They replace the track a file or server

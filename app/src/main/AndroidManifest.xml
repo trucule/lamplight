@@ -19,6 +19,11 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="true">
 
+        <!-- Read by the store build's check, which refuses to hand over a build that has playlists. -->
+        <meta-data
+            android:name="lamplight.playlists"
+            android:value="${playlists}" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"

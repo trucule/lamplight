@@ -108,6 +108,8 @@ adb connect <tv-ip>:5555
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+A build from this repository is named "Lamplight (GitHub)" and has the package name `com.etducky.lamplight.full`, so it installs beside the app store version and cannot be submitted to a store in its place.
+
 Repeat step 3 for each device. Run `adb disconnect` between devices, or pass `-s <tv-ip>:5555` to `adb install`.
 
 ## Checks
