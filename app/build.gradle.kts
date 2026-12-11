@@ -95,3 +95,59 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+// Mutation testing: PIT changes the logic one small piece at a time and checks that a test notices.
+// It covers the app's own logic in the data package. Classes that only talk to a network or to
+// Android are left out, because unit tests cannot reach them.
+val pitest: Configuration by configurations.creating
+
+dependencies {
+    pitest("org.pitest:pitest-command-line:1.17.0")
+}
+
+val mutationTargets = listOf("com.etducky.lamplight.data.*")
+val mutationExcludedClasses = listOf(
+    "com.etducky.lamplight.data.EmbyServer*",
+    "com.etducky.lamplight.data.PlexServer*",
+    "com.etducky.lamplight.data.SeerrClient*",
+    "com.etducky.lamplight.data.Session*",
+    "com.etducky.lamplight.data.PhoneLink*",
+    "com.etducky.lamplight.data.PlaylistClient*",
+    "com.etducky.lamplight.data.*\$\$serializer",
+    "com.etducky.lamplight.data.*\$Companion",
+)
+
+tasks.register<JavaExec>("mutationTest") {
+    group = "verification"
+    description = "Runs PIT mutation tests on the app's logic. MUTATION_THRESHOLD sets the score the build must reach."
+    dependsOn("compileDebugUnitTestKotlin", "compileDebugJavaWithJavac")
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    classpath = pitest
+    val mainClasses = layout.buildDirectory.dir("tmp/kotlin-classes/debug")
+    val testClasses = layout.buildDirectory.dir("tmp/kotlin-classes/debugUnitTest")
+    val javaClasses = layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
+    val libraries = configurations["debugUnitTestRuntimeClasspath"].incoming.artifactView {
+        attributes { attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar") }
+    }.files
+    val report = layout.buildDirectory.dir("reports/pitest")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val code = listOf(mainClasses.get().asFile, testClasses.get().asFile, javaClasses.get().asFile) +
+                libraries.files + android.bootClasspath
+            listOf(
+                "--reportDir", report.get().asFile.path,
+                "--targetClasses", mutationTargets.joinToString(","),
+                "--excludedClasses", mutationExcludedClasses.joinToString(","),
+                "--targetTests", "com.etducky.lamplight.*",
+                "--sourceDirs", file("src/main/kotlin").path,
+                "--mutableCodePaths", mainClasses.get().asFile.path,
+                "--classPath", code.joinToString(",") { it.path },
+                "--avoidCallsTo", "kotlin.jvm.internal",
+                "--outputFormats", "HTML,XML",
+                "--timestampedReports", "false",
+                "--threads", "2",
+                "--mutationThreshold", (System.getenv("MUTATION_THRESHOLD") ?: "0"),
+            )
+        },
+    )
+}
