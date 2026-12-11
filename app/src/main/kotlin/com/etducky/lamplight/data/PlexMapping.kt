@@ -106,7 +106,7 @@ private fun PlexStream.toMediaStream(): MediaStream? = STREAM_KINDS[streamType]?
 private fun PlexMedia.toMediaSource(position: Int): MediaSource {
     val streams = parts.firstOrNull()?.streams.orEmpty().mapNotNull { it.toMediaStream() }
     val video = listOf(MediaStream(type = "Video", width = width))
-    return MediaSource(id = position.toString(), mediaStreams = if (streams.any { it.type == "Video" }) streams else video + streams)
+    return MediaSource(id = position.toString(), mediaStreams = if ("Video" in streams.map { it.type }) streams else video + streams)
 }
 
 /** Plex gives the intro as one marker. The player reads it as a start chapter and an end chapter. */

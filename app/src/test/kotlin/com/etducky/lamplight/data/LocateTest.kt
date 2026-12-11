@@ -16,19 +16,20 @@ private class Library(
     private val found: List<Item> = emptyList(),
     private val itemFailure: Exception? = null,
     private val browseFailure: Exception? = null,
+    private val waits: Boolean = true,
 ) : MediaServer {
     val asked = mutableListOf<String>()
     val searches = mutableListOf<Triple<BrowseQuery, Int, Int>>()
 
     override suspend fun item(id: String): Item {
-        delay(1)
+        if (waits) delay(1)
         asked += id
         itemFailure?.let { throw it }
         return byId.getValue(id)
     }
 
     override suspend fun browse(query: BrowseQuery, startIndex: Int, limit: Int): ItemsPage {
-        delay(1)
+        if (waits) delay(1)
         searches += Triple(query, startIndex, limit)
         browseFailure?.let { throw it }
         return ItemsPage(found, found.size)
@@ -119,6 +120,13 @@ class LocateTest {
         val brokenSearch = Library(mapOf("5" to unrelated), browseFailure = IllegalStateException("down"))
         assertNull(locate(brokenSearch, "5"))
         assertEquals(1, brokenSearch.searches.size)
+    }
+
+    @Test
+    fun `a server that answers at once is handled the same way`() {
+        assertEquals(inLibrary, locate(Library(mapOf("77" to inLibrary), waits = false), "77"))
+        assertEquals(inLibrary, locate(Library(mapOf("5" to unrelated), listOf(inLibrary), waits = false), "5"))
+        assertNull(locate(Library(itemFailure = IllegalStateException("gone"), browseFailure = IllegalStateException("down"), waits = false), "5"))
     }
 
     @Test

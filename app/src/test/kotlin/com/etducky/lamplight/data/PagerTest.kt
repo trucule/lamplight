@@ -10,6 +10,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
 import java.util.zip.GZIPOutputStream
@@ -79,7 +80,18 @@ class PagerTest {
     }
 
     @Test
+    fun `a filter is active once anything is chosen`() {
+        assertFalse(DiscoverFilter().isActive)
+        assertTrue(DiscoverFilter(mediaType = "tv").isActive)
+        assertTrue(DiscoverFilter(onServer = true).isActive)
+        assertTrue(DiscoverFilter(genre = SeerrNamed(1, "Drama")).isActive)
+        assertTrue(DiscoverFilter(service = SeerrNamed(8, "Stream")).isActive)
+    }
+
+    @Test
     fun `requests cards and settings`() {
+        assertEquals(listOf(false, false), listOf(SeerrSettings().movie4kEnabled, SeerrSettings().series4kEnabled))
+        assertEquals(listOf(true, true), SeerrSettings(movie4kEnabled = true, series4kEnabled = true).let { listOf(it.movie4kEnabled, it.series4kEnabled) })
         assertEquals("Series", elsewhere.toItem().type)
         assertEquals("There", elsewhere.toItem().name)
         assertEquals("", SeerrTitle(mediaType = "movie").toItem().name)
@@ -152,6 +164,16 @@ class PagerTest {
             assertEquals(listOf("Just ending", "Late"), entries.map { it.title })
             assertEquals(listOf("one", "one"), entries.map { it.channel })
         }
+        val broken = object : ByteArrayInputStream(ByteArray(0)) {
+            var closed = false
+            override fun read(): Int = throw IOException("cut off")
+            override fun read(b: ByteArray, off: Int, len: Int): Int = throw IOException("cut off")
+            override fun close() {
+                closed = true
+            }
+        }
+        assertEquals("cut off", runCatching { fetchGuide("http://guide", channels, now) { broken } }.exceptionOrNull()?.message)
+        assertTrue(broken.closed)
         val unopened: (String) -> InputStream = { error("opened $it") }
         assertEquals(emptyList<GuideEntry>(), fetchGuide("", channels, now, unopened))
         assertEquals(emptyList<GuideEntry>(), fetchGuide("  ", channels, now, unopened))

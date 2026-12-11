@@ -56,25 +56,24 @@ private val TRANSCODING_PROFILE = JsonObject(
     ) + ("BreakOnNonKeyFrames" to JsonPrimitive(true)),
 )
 
-private fun codecProfiles(limits: List<Pair<String, Int>>): List<JsonObject> {
-    if (limits.isEmpty()) return emptyList()
-    val conditions = limits.map { (property, most) ->
-        JsonObject(
-            texts("Condition" to "LessThanEqual", "Property" to property, "Value" to most.toString()) +
-                ("IsRequired" to JsonPrimitive(false)),
-        )
+/** One profile holding every limit, or no profile at all when nothing is limited. */
+private fun codecProfiles(limits: List<Pair<String, Int>>): List<JsonObject> =
+    listOfNotNull(limits.takeIf { it.isNotEmpty() }).map { set ->
+        JsonObject(mapOf("Type" to JsonPrimitive("Video"), "Conditions" to JsonArray(set.map(::condition))))
     }
-    return listOf(JsonObject(mapOf("Type" to JsonPrimitive("Video"), "Conditions" to JsonArray(conditions))))
-}
+
+private fun condition(limit: Pair<String, Int>): JsonObject = JsonObject(
+    texts("Condition" to "LessThanEqual", "Property" to limit.first, "Value" to limit.second.toString()) +
+        ("IsRequired" to JsonPrimitive(false)),
+)
 
 /** With no codecs to offer there is nothing the device can play directly, so the list stays empty. */
-private fun directPlayProfiles(videoCodecs: Set<String>, audioCodecs: Set<String>): List<JsonObject> {
-    if (videoCodecs.isEmpty()) return emptyList()
-    val profile = texts(
-        "Type" to "Video",
-        "Container" to CONTAINERS,
-        "VideoCodec" to videoCodecs.joinToString(","),
-        "AudioCodec" to audioCodecs.joinToString(","),
-    )
-    return listOf(profile)
-}
+private fun directPlayProfiles(videoCodecs: Set<String>, audioCodecs: Set<String>): List<JsonObject> =
+    listOfNotNull(videoCodecs.takeIf { it.isNotEmpty() }).map { video ->
+        texts(
+            "Type" to "Video",
+            "Container" to CONTAINERS,
+            "VideoCodec" to video.joinToString(","),
+            "AudioCodec" to audioCodecs.joinToString(","),
+        )
+    }

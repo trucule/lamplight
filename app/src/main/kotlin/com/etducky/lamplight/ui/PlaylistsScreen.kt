@@ -18,6 +18,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.Playlist
 import com.etducky.lamplight.data.fetchChannels
+import com.etducky.lamplight.data.openPlaylistAddress
 import com.etducky.lamplight.data.friendlyMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ private fun AddPlaylist(onAdded: (Playlist) -> Unit) {
 
 /** Null when the address gives at least one channel, otherwise what to tell the user. */
 private suspend fun checkPlaylist(address: String): String? {
-    val found = runCatching { withContext(Dispatchers.IO) { fetchChannels(address) } }
+    val found = runCatching { withContext(Dispatchers.IO) { fetchChannels(address, ::openPlaylistAddress) } }
     return when {
         found.isFailure -> "That address could not be read: ${friendlyMessage(found.exceptionOrNull()!!)}"
         found.getOrThrow().isEmpty() -> "That address has no channels in it."

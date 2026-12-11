@@ -175,6 +175,15 @@ class LogicTest {
     }
 
     @Test
+    fun `only an episode is titled by its series, and an intro has to end after it starts`() {
+        val numbered = Item(name = "Pilot", type = "Movie", seriesName = "Northbound", indexNumber = 1, parentIndexNumber = 1)
+        assertEquals("Pilot", numbered.title)
+        assertEquals("Northbound S1E1", numbered.copy(type = "Episode").title)
+        assertNull(introRange(listOf(Chapter(50_000, "IntroStart"), Chapter(50_000, "IntroEnd"))))
+        assertEquals(5L..6L, introRange(listOf(Chapter(50_000, "IntroStart"), Chapter(60_000, "IntroEnd"))))
+    }
+
+    @Test
     fun `the next episode follows the current one`() {
         val episodes = listOf(Item(id = "a"), Item(id = "b"), Item(id = "c"))
         assertEquals("b", nextAfter(episodes, "a")?.id)

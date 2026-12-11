@@ -201,27 +201,24 @@ class PlaylistClient(private val session: Session) {
         val channels = mutableListOf<PlaylistChannel>()
         val guide = mutableListOf<GuideEntry>()
         playlists.forEach { playlist ->
-            val found = fetchChannels(playlist.playlistUrl)
+            val found = fetchChannels(playlist.playlistUrl, ::openPlaylistAddress)
             channels += found
             // A guide that fails to load costs the guide, not the channels.
-            guide += runCatching { fetchGuide(playlist.guideUrl, found, now) }.getOrDefault(emptyList())
+            guide += runCatching { fetchGuide(playlist.guideUrl, found, now, ::openPlaylistAddress) }.getOrDefault(emptyList())
         }
         return playlistData(channels, guide)
     }
 }
 
 /** Reads the channels at a playlist address. Used when adding a playlist too, to check the address works. */
-fun fetchChannels(url: String, open: (String) -> InputStream = ::openPlaylistAddress): List<PlaylistChannel> =
+fun fetchChannels(url: String, open: (String) -> InputStream): List<PlaylistChannel> =
     open(url).use { stream -> parseM3u(unzipped(stream).bufferedReader().lineSequence()) }
 
 /** Reads the part of a playlist's guide that covers its channels from an hour ago to twelve hours ahead. */
-fun fetchGuide(
-    url: String,
-    channels: List<PlaylistChannel>,
-    now: Instant,
-    open: (String) -> InputStream = ::openPlaylistAddress,
-): List<GuideEntry> {
-    if (url.isBlank()) return emptyList()
+fun fetchGuide(url: String, channels: List<PlaylistChannel>, now: Instant, open: (String) -> InputStream): List<GuideEntry> {
     val wanted = channels.mapNotNull { it.guideId }.toSet()
-    return open(url).use { stream -> parseXmltv(unzipped(stream), wanted, now.minus(GUIDE_BEHIND), now.plus(GUIDE_AHEAD)) }
+    // A playlist with no guide address has no guide, and nothing is opened for it.
+    return listOfNotNull(url.takeIf { it.isNotBlank() }).flatMap { address ->
+        open(address).use { stream -> parseXmltv(unzipped(stream), wanted, now.minus(GUIDE_BEHIND), now.plus(GUIDE_AHEAD)) }
+    }
 }
