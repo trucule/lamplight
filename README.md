@@ -116,9 +116,18 @@ Repeat step 3 for each device. Run `adb disconnect` between devices, or pass `-s
 ./gradlew test      # unit tests for stream selection, filters and JSON mapping
 ./gradlew detekt    # fails on any function with cyclomatic complexity of 10 or more
 ./gradlew check     # both of the above plus Android lint
+./gradlew mutationTest   # changes the logic one piece at a time and checks that a test notices
 ```
 
 The complexity limit is set in `config/detekt.yml`.
+
+Mutation tests run on every push and the build fails below a score of 95 percent. They cover the
+logic in the `data` package. Three kinds of code are left out. Classes that only hold values are
+marked `@DoNotMutate`. Classes that talk to a network or to Android storage (the server clients,
+the session, the phone search link and the playlist loader) are excluded in `app/build.gradle.kts`.
+Null checks the compiler adds for Kotlin callers are compiled out of the mutation run. The mutants
+that still survive are checks the compiler generates inside coroutines and around JDK string calls,
+which no test can make fail.
 
 ## Layout
 

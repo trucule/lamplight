@@ -10,7 +10,7 @@ jobs:
   mutation:
     runs-on: ubuntu-latest
     env:
-      MUTATION_THRESHOLD: "0"
+      MUTATION_THRESHOLD: "95"
     steps:
       # This repository uses SHA-256 object names, which actions/checkout@v4 cannot fetch.
       - name: Check out
