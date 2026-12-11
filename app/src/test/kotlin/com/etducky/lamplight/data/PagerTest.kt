@@ -133,7 +133,7 @@ class PagerTest {
         listOf(playlist.toByteArray(), gzip(playlist)).forEach { bytes ->
             val source = Source(bytes)
             val opened = mutableListOf<String>()
-            val channels = fetchChannels("http://list") { opened += it; source }
+            val channels = fetchPlaylist("http://list") { opened += it; source }.channels
             assertEquals(listOf("http://list"), opened)
             assertTrue(source.closed)
             assertEquals(2, channels.size)

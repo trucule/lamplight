@@ -28,6 +28,11 @@ private val FRESH_FOR = Duration.ofHours(3)
 private val GUIDE_BEHIND = Duration.ofHours(1)
 private val GUIDE_AHEAD = Duration.ofHours(12)
 private val ATTRIBUTE = Regex("""([\w-]+)="([^"]*)"""")
+private val SEPARATORS = Regex("""[,\s]+""")
+private const val OPTION_LINE = "#EXTVLCOPT:"
+private val OPTION_HEADERS = mapOf("http-user-agent" to "User-Agent", "http-referrer" to "Referer")
+private val PAGE_SITES = setOf("youtube.com", "youtu.be", "twitch.tv")
+private const val MOST_OWN_GUIDES = 3
 private val XMLTV_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z")
 
 @DoNotMutate
@@ -41,6 +46,8 @@ data class PlaylistChannel(
     val group: String? = null,
     val guideId: String? = null,
     val id: String = "",
+    /** Headers the channel's address asks for, such as a player name. */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     fun toItem() = Item(id = id, name = name, type = "TvChannel")
 }
@@ -48,25 +55,86 @@ data class PlaylistChannel(
 @DoNotMutate
 data class GuideEntry(val channel: String, val start: Instant, val end: Instant, val title: String = "")
 
+/** What a playlist file holds: its channels, and the guide addresses its first line names. */
+@DoNotMutate
+class PlaylistFile(val channels: List<PlaylistChannel>, val guideUrls: List<String>)
+
 @DoNotMutate
 class PlaylistData(val channels: List<PlaylistChannel>, val programs: List<Item>)
 
-/** Reads the channels out of an M3U playlist. A channel is an #EXTINF line followed by its address. */
-fun parseM3u(lines: Sequence<String>): List<PlaylistChannel> {
+/**
+ * Reads an M3U playlist. A channel is an #EXTINF line followed by its address. The first line can
+ * name guide addresses, and an #EXTVLCOPT line can name a header the channel's address asks for.
+ */
+fun readPlaylist(lines: Sequence<String>): PlaylistFile {
+    val reader = PlaylistReader()
+    lines.map { it.trim() }.forEach(reader::read)
+    return PlaylistFile(reader.channels, reader.guideUrls)
+}
+
+fun parseM3u(lines: Sequence<String>): List<PlaylistChannel> = readPlaylist(lines).channels
+
+private class PlaylistReader {
     val channels = mutableListOf<PlaylistChannel>()
-    var pending: PlaylistChannel? = null
-    for (line in lines.map { it.trim() }) {
+    var guideUrls = emptyList<String>()
+    private var pending: PlaylistChannel? = null
+
+    fun read(line: String) {
         when {
+            line.startsWith("#EXTM3U") -> guideUrls = guidesNamedIn(line)
             line.startsWith("#EXTINF") -> pending = channelFrom(line)
+            line.startsWith(OPTION_LINE) -> pending = pending?.withOption(line.removePrefix(OPTION_LINE))
             line.isEmpty() || line.startsWith("#") -> Unit
             else -> {
-                pending?.let { channels += it.copy(url = line) }
+                pending?.at(line)?.let { channels += it }
                 pending = null
             }
         }
     }
-    return channels
 }
+
+private fun guidesNamedIn(firstLine: String): List<String> {
+    val attributes = ATTRIBUTE.findAll(firstLine).associate { it.groupValues[1] to it.groupValues[2] }
+    return (attributes["x-tvg-url"] ?: attributes["url-tvg"]).orEmpty().split(SEPARATORS).filter { it.isNotBlank() }
+}
+
+private fun PlaylistChannel.withOption(option: String): PlaylistChannel {
+    val header = OPTION_HEADERS[option.substringBefore('=').trim()] ?: return this
+    return copy(headers = headers + (header to option.substringAfter('=').trim()))
+}
+
+/**
+ * The channel at its address, or null when the address is not one a player can open. Headers can
+ * follow the address after a bar, as in http://host/stream|User-Agent=Name.
+ */
+private fun PlaylistChannel.at(line: String): PlaylistChannel? {
+    val address = line.substringBefore('|')
+    val extra = line.substringAfter('|', "").split('&').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+    return copy(url = address, headers = headers + extra).takeIf { isStream(address) }
+}
+
+/** Playlists also list web pages, such as a channel's page on a video site, which no player can open. */
+fun isStream(address: String): Boolean {
+    val host = address.substringAfter("://").substringBefore('/').substringBefore(':')
+    val site = host.split('.').takeLast(2).joinToString(".")
+    return (address.startsWith("http://") || address.startsWith("https://")) && site !in PAGE_SITES
+}
+
+/**
+ * The guides to read for a playlist: the ones entered for it, otherwise the ones the playlist names
+ * itself. A playlist that names a long list of guides gets none, because reading them all takes minutes.
+ */
+fun guideAddresses(entered: String, own: List<String>): List<String> =
+    entered.split(SEPARATORS).filter { it.isNotBlank() }.ifEmpty { own.takeIf { it.size <= MOST_OWN_GUIDES }.orEmpty() }
+
+/** What to tell someone adding a playlist about its guide, before it is added. Empty when there is nothing to say. */
+fun guideNote(entered: String, own: List<String>): String =
+    if (entered.isBlank() && own.size > MOST_OWN_GUIDES) {
+        "This playlist names ${own.size} guides, which is too many to load. " +
+            "Enter the guide addresses you want, or press Add playlist again to add it with no guide."
+    } else {
+        ""
+    }
 
 /** The name is whatever follows the comma after the last quoted attribute. */
 private fun channelFrom(line: String): PlaylistChannel {
@@ -154,7 +222,8 @@ fun unzipped(stream: InputStream): InputStream {
 fun playlistData(channels: List<PlaylistChannel>, guide: List<GuideEntry>): PlaylistData {
     val numbered = channels.withIndex().map { (index, channel) -> channel.copy(id = "$PLAYLIST_ID_PREFIX$index") }
     val byGuideId = numbered.filter { it.guideId != null }.groupBy { it.guideId }
-    val programs = guide.flatMap { entry -> byGuideId[entry.channel].orEmpty().map { programFor(it, entry) } }
+    // Two guides can both cover a channel. The first one read wins.
+    val programs = guide.distinctBy { it.channel to it.start }.flatMap { entry -> byGuideId[entry.channel].orEmpty().map { programFor(it, entry) } }
     return PlaylistData(numbered, programs)
 }
 
@@ -193,7 +262,7 @@ class PlaylistClient(private val session: Session) {
     suspend fun stream(id: String): Pair<Item, StreamPlan>? {
         if (!id.startsWith(PLAYLIST_ID_PREFIX)) return null
         val channel = load().channels.firstOrNull { it.id == id } ?: return null
-        return channel.toItem() to localPlan(id, channel.url)
+        return channel.toItem() to localPlan(id, channel.url, channel.headers)
     }
 
     private fun fetchAll(playlists: List<Playlist>): PlaylistData {
@@ -201,18 +270,20 @@ class PlaylistClient(private val session: Session) {
         val channels = mutableListOf<PlaylistChannel>()
         val guide = mutableListOf<GuideEntry>()
         playlists.forEach { playlist ->
-            val found = fetchChannels(playlist.playlistUrl, ::openPlaylistAddress)
-            channels += found
+            val file = fetchPlaylist(playlist.playlistUrl, ::openPlaylistAddress)
+            channels += file.channels
             // A guide that fails to load costs the guide, not the channels.
-            guide += runCatching { fetchGuide(playlist.guideUrl, found, now, ::openPlaylistAddress) }.getOrDefault(emptyList())
+            guideAddresses(playlist.guideUrl, file.guideUrls).forEach { address ->
+                guide += runCatching { fetchGuide(address, file.channels, now, ::openPlaylistAddress) }.getOrDefault(emptyList())
+            }
         }
         return playlistData(channels, guide)
     }
 }
 
-/** Reads the channels at a playlist address. Used when adding a playlist too, to check the address works. */
-fun fetchChannels(url: String, open: (String) -> InputStream): List<PlaylistChannel> =
-    open(url).use { stream -> parseM3u(unzipped(stream).bufferedReader().lineSequence()) }
+/** Reads the playlist at an address. Used when adding a playlist too, to check the address works. */
+fun fetchPlaylist(url: String, open: (String) -> InputStream): PlaylistFile =
+    open(url).use { stream -> readPlaylist(unzipped(stream).bufferedReader().lineSequence()) }
 
 /** Reads the part of a playlist's guide that covers its channels from an hour ago to twelve hours ahead. */
 fun fetchGuide(url: String, channels: List<PlaylistChannel>, now: Instant, open: (String) -> InputStream): List<GuideEntry> {

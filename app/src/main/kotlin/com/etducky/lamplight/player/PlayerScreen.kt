@@ -42,6 +42,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.tv.material3.MaterialTheme
@@ -54,6 +55,7 @@ import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.StreamPlan
 import com.etducky.lamplight.data.TICKS_PER_MS
 import com.etducky.lamplight.data.TrackChoice
+import com.etducky.lamplight.data.playbackProblem
 import com.etducky.lamplight.data.streamsOf
 import com.etducky.lamplight.data.withDefaults
 import com.etducky.lamplight.data.title
@@ -148,7 +150,7 @@ private fun Playback(
     DisposableEffect(player) {
         // A problem with the original file is answered by switching to a converted stream at the same
         // position. A problem with a converted stream has no further fallback, so it is shown.
-        val listener = playerListener(onEnded = onEnded) { problem ->
+        val listener = playerListener(plan.local, onEnded = onEnded) { problem ->
             if (plan.canConvert) restartWith(choice.copy(convert = true)) else error = problem
         }
         val decoderWatch = decoderListener { decoder = it }
@@ -224,7 +226,7 @@ private fun streamSource(plan: StreamPlan): String = when {
 // A playlist channel has nothing to do with the media server: no sign-in is sent to it, and nothing about it is reported.
 
 private fun LamplightApp.headersFor(plan: StreamPlan): Map<String, String> =
-    if (plan.local) emptyMap() else api.streamHeaders
+    if (plan.local) plan.headers else api.streamHeaders
 
 private suspend fun LamplightApp.reportPlaying(plan: StreamPlan, current: () -> PlaybackReport) {
     if (!plan.local) reportWhilePlaying(api, current)
@@ -370,13 +372,14 @@ private fun report(plan: StreamPlan, player: Player) = PlaybackReport(
     runTimeTicks = plan.durationTicks,
 )
 
-private fun playerListener(onEnded: () -> Unit, onProblem: (String) -> Unit) = object : Player.Listener {
+private fun playerListener(local: Boolean, onEnded: () -> Unit, onProblem: (String) -> Unit) = object : Player.Listener {
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_ENDED) onEnded()
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        onProblem("Playback failed: ${error.errorCodeName}")
+        val status = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        onProblem(playbackProblem(error.errorCodeName, status, local))
     }
 
     /** Sound with no picture is a failure too, even though the player itself reports no error. */

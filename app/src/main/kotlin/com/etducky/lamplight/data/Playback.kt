@@ -24,6 +24,8 @@ data class StreamPlan(
     val audioOrdinal: Int = -1,
     /** True for a playlist channel, which plays straight from its address with no media server involved. */
     val local: Boolean = false,
+    /** Headers a playlist channel's address asks for. A media server's sign-in headers are added by the player instead. */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val playMethod: String get() = if (isTranscode) "Transcode" else "DirectStream"
 
@@ -39,7 +41,7 @@ private val SUBTITLE_MIME_BY_EXTENSION = mapOf(
 )
 
 /** A stream that is just an address, as a playlist channel is. */
-fun localPlan(id: String, url: String) = StreamPlan(
+fun localPlan(id: String, url: String, headers: Map<String, String> = emptyMap()) = StreamPlan(
     itemId = id,
     url = url,
     isTranscode = false,
@@ -48,6 +50,7 @@ fun localPlan(id: String, url: String) = StreamPlan(
     liveStreamId = null,
     subtitles = emptyList(),
     local = true,
+    headers = headers,
 )
 
 /**

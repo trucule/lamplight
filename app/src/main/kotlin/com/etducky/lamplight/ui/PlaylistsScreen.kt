@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.Playlist
-import com.etducky.lamplight.data.fetchChannels
+import com.etducky.lamplight.data.PlaylistFile
+import com.etducky.lamplight.data.fetchPlaylist
+import com.etducky.lamplight.data.guideNote
 import com.etducky.lamplight.data.openPlaylistAddress
 import com.etducky.lamplight.data.friendlyMessage
 import kotlinx.coroutines.Dispatchers
@@ -62,26 +64,28 @@ private fun AddPlaylist(onAdded: (Playlist) -> Unit) {
     var address by remember { mutableStateOf("") }
     var guide by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var warnedFor by remember { mutableStateOf("") }
     AppTextField("Name, for example Home antenna", name, FIELD) { name = it }
     AppTextField("Playlist address (M3U)", address, FIELD) { address = it }
-    AppTextField("Guide address (XMLTV), optional", guide, FIELD) { guide = it }
+    AppTextField("Guide addresses (XMLTV), optional", guide, FIELD) { guide = it }
     PillButton(primary = true, onClick = {
         status = "Checking the playlist"
         scope.launch {
-            val problem = checkPlaylist(address)
-            status = problem.orEmpty()
-            if (problem == null) onAdded(Playlist(name.ifBlank { "Playlist" }, address.trim(), guide.trim()))
+            val found = runCatching { withContext(Dispatchers.IO) { fetchPlaylist(address, ::openPlaylistAddress) } }
+            val problem = playlistProblem(found)
+            // The note about guides is shown once. Pressing again with the same address adds the playlist as it is.
+            val note = if (problem != null || warnedFor == address) "" else guideNote(guide, found.getOrThrow().guideUrls)
+            status = problem ?: note
+            warnedFor = address
+            if (problem == null && note.isEmpty()) onAdded(Playlist(name.ifBlank { "Playlist" }, address.trim(), guide.trim()))
         }
     }) { Text("Add playlist") }
     if (status.isNotEmpty()) Text(status, color = Mist)
 }
 
 /** Null when the address gives at least one channel, otherwise what to tell the user. */
-private suspend fun checkPlaylist(address: String): String? {
-    val found = runCatching { withContext(Dispatchers.IO) { fetchChannels(address, ::openPlaylistAddress) } }
-    return when {
-        found.isFailure -> "That address could not be read: ${friendlyMessage(found.exceptionOrNull()!!)}"
-        found.getOrThrow().isEmpty() -> "That address has no channels in it."
-        else -> null
-    }
+private fun playlistProblem(found: Result<PlaylistFile>): String? = when {
+    found.isFailure -> "That address could not be read: ${friendlyMessage(found.exceptionOrNull()!!)}"
+    found.getOrThrow().channels.isEmpty() -> "That address has no channels a player can open."
+    else -> null
 }
