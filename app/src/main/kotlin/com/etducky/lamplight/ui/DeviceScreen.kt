@@ -66,12 +66,12 @@ fun DeviceScreen() {
 private fun BootNotes(allowed: Boolean, appPackage: String) {
     Notes(
         if (allowed) {
-            listOf("Lamplight opens by itself after the device restarts. Waking from sleep does not count as a restart.")
+            listOf("Lamplight opens by itself after the device restarts. Some devices take a minute or two to get to it. Waking from sleep does not count as a restart.")
         } else {
             listOf(
                 "One step is left. Android blocks apps from opening themselves until this is run once from a computer:",
                 bootPermissionCommand(appPackage),
-                "After that, Lamplight opens by itself when the device restarts. Waking from sleep does not count as a restart.",
+                "After that, Lamplight opens by itself when the device restarts. Some devices take a minute or two to get to it. Waking from sleep does not count as a restart.",
             )
         },
     )
