@@ -141,12 +141,17 @@ private fun DiscoverFilterBar(seerr: SeerrClient, filter: DiscoverFilter, onChan
     }
 }
 
+private suspend fun newPager(seerr: SeerrClient, filter: DiscoverFilter): DiscoverPager {
+    val region = seerr.settings().streamingRegion
+    return DiscoverPager(filter) { page -> seerr.discover(filter, page, region) }
+}
+
 @Composable
 private fun FilteredGrid(seerr: SeerrClient, filter: DiscoverFilter, open: (String) -> Unit) {
     val paged = remember {
         var pager: DiscoverPager? = null
         PagedItems { _, _ ->
-            val current = pager ?: DiscoverPager(seerr, filter, seerr.settings().streamingRegion).also { pager = it }
+            val current = pager ?: newPager(seerr, filter).also { pager = it }
             current.next()
         }
     }

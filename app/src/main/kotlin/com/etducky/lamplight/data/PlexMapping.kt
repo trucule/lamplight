@@ -68,7 +68,7 @@ fun PlexMeta.toItem(): Item {
         parentIndexNumber = parentIndex,
         userData = UserData(viewOffset * TICKS_PER_MS, played = isWatched()),
         mediaStreams = part?.streams.orEmpty().mapNotNull { it.toMediaStream() },
-        mediaSources = media.mapIndexed { position, version -> version.toMediaSource(position) },
+        mediaSources = media.withIndex().map { (position, version) -> version.toMediaSource(position) },
         chapters = markers.flatMap { it.toChapters() },
         art = artPaths(),
         mediaPath = part?.key,
@@ -169,7 +169,8 @@ private fun connectionRank(connection: PlexConnection): Int = when {
  * container, video and audio. Otherwise the server converts it to an HLS stream.
  */
 fun plexStreamPlan(baseUrl: String, meta: PlexMeta, codecs: DeviceCodecs, choice: TrackChoice): StreamPlan? {
-    val version = choice.version.toIntOrNull()?.takeIf { it in meta.media.indices } ?: 0
+    val wanted = choice.version.toIntOrNull() ?: 0
+    val version = if (meta.media.getOrNull(wanted) == null) 0 else wanted
     val media = meta.media.getOrNull(version) ?: return null
     val part = media.parts.firstOrNull() ?: return null
     val direct = canPlayDirectly(media, codecs) && fits(media, choice)

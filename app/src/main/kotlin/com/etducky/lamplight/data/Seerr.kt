@@ -330,7 +330,7 @@ class SeerrClient(private val session: Session) {
  * by the requests server, a page can come back with nothing left in it, so each load keeps reading
  * pages until it has something to show or runs out.
  */
-class DiscoverPager(private val seerr: SeerrClient, private val filter: DiscoverFilter, private val region: String) {
+class DiscoverPager(private val filter: DiscoverFilter, private val fetch: suspend (page: Int) -> SeerrPage) {
     private var page = 1
     private var finished = false
     private var shown = 0
@@ -339,7 +339,7 @@ class DiscoverPager(private val seerr: SeerrClient, private val filter: Discover
         val found = mutableListOf<Item>()
         var read = 0
         while (found.isEmpty() && !finished && read < MAX_PAGES_PER_LOAD) {
-            val answer = seerr.discover(filter, page, region)
+            val answer = fetch(page)
             found += matching(answer.results, filter)
             finished = page >= answer.totalPages
             page++

@@ -60,6 +60,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
         freeCompilerArgs += "-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api"
+        // The compiler's own null checks cannot fail from Kotlin callers, so a mutation run leaves them out.
+        if (gradle.startParameter.taskNames.any { "mutationTest" in it }) {
+            freeCompilerArgs += listOf("-Xno-param-assertions", "-Xno-call-assertions", "-Xno-receiver-assertions")
+        }
     }
     buildFeatures {
         compose = true
@@ -116,6 +120,7 @@ val mutationExcludedClasses = listOf(
     "com.etducky.lamplight.data.PlaylistClient*",
     "com.etducky.lamplight.data.*\$\$serializer",
     "com.etducky.lamplight.data.*\$Companion",
+    "com.etducky.lamplight.data.PlaylistFetchKt",
 )
 
 tasks.register<JavaExec>("mutationTest") {
@@ -143,7 +148,6 @@ tasks.register<JavaExec>("mutationTest") {
                 "--sourceDirs", file("src/main/kotlin").path,
                 "--mutableCodePaths", mainClasses.get().asFile.path,
                 "--classPath", code.joinToString(",") { it.path },
-                "--avoidCallsTo", "kotlin.jvm.internal",
                 "--outputFormats", "HTML,XML",
                 "--timestampedReports", "false",
                 "--threads", "2",

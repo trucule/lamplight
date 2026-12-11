@@ -21,7 +21,7 @@ import androidx.tv.material3.Text
 import com.etducky.lamplight.data.LinkCode
 import com.etducky.lamplight.data.LinkedServer
 import com.etducky.lamplight.data.MediaServer
-import com.etducky.lamplight.data.PLAYLISTS_ENABLED
+import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.ServerKind
 import com.etducky.lamplight.data.friendlyMessage
 import kotlinx.coroutines.CancellationException
@@ -57,7 +57,7 @@ fun LoginScreen(onSignedIn: () -> Unit, open: (String) -> Unit) {
             AppTextField("Server address, for example media.example.com", server, FIELD) { server = it }
             PasswordSignIn(api, server, onSignedIn)
         }
-        if (PLAYLISTS_ENABLED) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
+        if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
     }
 }
 

@@ -10,8 +10,6 @@ import org.xml.sax.helpers.DefaultHandler
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.StringReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -22,12 +20,7 @@ import javax.xml.parsers.SAXParserFactory
 // Live TV from a playlist, with no media server involved. A playlist is an M3U file of channels,
 // optionally with an XMLTV file that says what is on. This is only in builds made outside the app stores.
 
-/** False in the builds that go to the app stores. */
-val PLAYLISTS_ENABLED: Boolean = BuildConfig.IPTV
-
 const val PLAYLIST_ID_PREFIX = "iptv-"
-private const val CONNECT_TIMEOUT_MS = 15_000
-private const val READ_TIMEOUT_MS = 30_000
 private const val GZIP_FIRST = 0x1f
 private const val GZIP_SECOND = 0x8b
 private const val TIME_DIGITS = 14
@@ -104,7 +97,7 @@ fun parseXmltv(stream: InputStream, wanted: Set<String>, from: Instant, to: Inst
     return reader.entries
 }
 
-private class GuideReader(val wanted: Set<String>, val from: Instant, val to: Instant) : DefaultHandler() {
+private class GuideReader(private val wanted: Set<String>, private val from: Instant, private val to: Instant) : DefaultHandler() {
     val entries = mutableListOf<GuideEntry>()
     private var current: GuideEntry? = null
     private var inTitle = false
@@ -159,7 +152,7 @@ fun unzipped(stream: InputStream): InputStream {
 
 /** Gives every channel an id of its own and turns the guide into programs the guide screen can lay out. */
 fun playlistData(channels: List<PlaylistChannel>, guide: List<GuideEntry>): PlaylistData {
-    val numbered = channels.mapIndexed { index, channel -> channel.copy(id = "$PLAYLIST_ID_PREFIX$index") }
+    val numbered = channels.withIndex().map { (index, channel) -> channel.copy(id = "$PLAYLIST_ID_PREFIX$index") }
     val byGuideId = numbered.filter { it.guideId != null }.groupBy { it.guideId }
     val programs = guide.flatMap { entry -> byGuideId[entry.channel].orEmpty().map { programFor(it, entry) } }
     return PlaylistData(numbered, programs)
@@ -180,14 +173,14 @@ class PlaylistClient(private val session: Session) {
     private var loadedAt: Instant = Instant.EPOCH
     private var loadedFrom: List<Playlist> = emptyList()
 
-    val hasPlaylists: Boolean get() = PLAYLISTS_ENABLED && session.playlists.isNotEmpty()
+    val hasPlaylists: Boolean get() = BuildConfig.IPTV && session.playlists.isNotEmpty()
 
     fun forget() {
         loaded = null
     }
 
     suspend fun load(): PlaylistData {
-        val playlists = session.playlists.takeIf { PLAYLISTS_ENABLED }.orEmpty()
+        val playlists = session.playlists.takeIf { BuildConfig.IPTV }.orEmpty()
         val fresh = loaded?.takeIf { playlists == loadedFrom && Duration.between(loadedAt, Instant.now()) < FRESH_FOR }
         return fresh ?: withContext(Dispatchers.IO) { fetchAll(playlists) }.also {
             loaded = it
@@ -218,19 +211,17 @@ class PlaylistClient(private val session: Session) {
 }
 
 /** Reads the channels at a playlist address. Used when adding a playlist too, to check the address works. */
-fun fetchChannels(url: String): List<PlaylistChannel> =
+fun fetchChannels(url: String, open: (String) -> InputStream = ::openPlaylistAddress): List<PlaylistChannel> =
     open(url).use { stream -> parseM3u(unzipped(stream).bufferedReader().lineSequence()) }
 
-private fun fetchGuide(url: String, channels: List<PlaylistChannel>, now: Instant): List<GuideEntry> {
+/** Reads the part of a playlist's guide that covers its channels from an hour ago to twelve hours ahead. */
+fun fetchGuide(
+    url: String,
+    channels: List<PlaylistChannel>,
+    now: Instant,
+    open: (String) -> InputStream = ::openPlaylistAddress,
+): List<GuideEntry> {
     if (url.isBlank()) return emptyList()
     val wanted = channels.mapNotNull { it.guideId }.toSet()
     return open(url).use { stream -> parseXmltv(unzipped(stream), wanted, now.minus(GUIDE_BEHIND), now.plus(GUIDE_AHEAD)) }
-}
-
-private fun open(url: String): InputStream {
-    val connection = URL(url.trim()).openConnection() as HttpURLConnection
-    connection.connectTimeout = CONNECT_TIMEOUT_MS
-    connection.readTimeout = READ_TIMEOUT_MS
-    connection.setRequestProperty("User-Agent", "Lamplight")
-    return connection.inputStream
 }

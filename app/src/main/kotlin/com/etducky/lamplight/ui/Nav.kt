@@ -14,7 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.etducky.lamplight.data.Item
-import com.etducky.lamplight.data.PLAYLISTS_ENABLED
+import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.Session
 import com.etducky.lamplight.data.TrackChoice
 import com.etducky.lamplight.player.NowPlayingScreen
@@ -64,7 +64,7 @@ private fun startRoute(session: Session): String = when {
     session.isLoggedIn -> HOME
     session.profiles.isNotEmpty() -> PROFILES
     // Playlists alone are enough to use the app, with no media server at all.
-    PLAYLISTS_ENABLED && session.playlists.isNotEmpty() -> LIVE_TV
+    BuildConfig.IPTV && session.playlists.isNotEmpty() -> LIVE_TV
     else -> LOGIN
 }
 

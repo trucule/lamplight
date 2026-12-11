@@ -18,7 +18,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.LANGUAGES
 import com.etducky.lamplight.data.NO_SUBTITLES
-import com.etducky.lamplight.data.PLAYLISTS_ENABLED
+import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.Session
 import com.etducky.lamplight.data.TrackDefaults
 
@@ -45,7 +45,7 @@ fun ProfilesScreen(onSwitched: () -> Unit, open: (String) -> Unit, onSignedOut: 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(onClick = { open(LOGIN) }, modifier = Modifier.initialFocus()) { Text("Add a server or profile") }
-            if (PLAYLISTS_ENABLED) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
+            if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
             if (session.isLoggedIn) {
                 PillButton(onClick = {
                     session.signOut()

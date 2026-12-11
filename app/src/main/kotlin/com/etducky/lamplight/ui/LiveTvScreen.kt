@@ -26,7 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.etducky.lamplight.LamplightApp
-import com.etducky.lamplight.data.PLAYLISTS_ENABLED
+import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.PlaylistChannel
 import com.etducky.lamplight.data.friendlyMessage
 import com.etducky.lamplight.data.GuideSlot
@@ -126,7 +126,7 @@ private fun LiveTvBar(tv: LiveTv, group: String?, signedIn: Boolean, open: (Stri
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Live TV", style = MaterialTheme.typography.headlineSmall)
             if (tv.groups.isNotEmpty()) PickerChip("Group", group, "All", tv.groups.map { it to it }, onGroup)
-            if (PLAYLISTS_ENABLED) PillButton(onClick = { open(PLAYLISTS) }) { Text("Playlists") }
+            if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Playlists") }
             if (!signedIn) PillButton(onClick = { open(LOGIN) }) { Text("Add a media server") }
         }
         tv.playlistProblem?.let { Text(it, color = Mist) }
