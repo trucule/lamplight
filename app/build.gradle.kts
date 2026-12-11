@@ -22,7 +22,7 @@ android {
         // own so that neither store will take it as an update to the listed app.
         val playlists = System.getenv("STORE_KEYSTORE").isNullOrEmpty()
         buildConfigField("boolean", "IPTV", playlists.toString())
-        resValue("string", "app_name", if (playlists) "Lamplight (GitHub)" else "Lamplight")
+        resValue("string", "app_name", if (playlists) "Lamplight With IPTV" else "Lamplight")
         manifestPlaceholders["playlists"] = if (playlists) "included" else "left-out"
         if (playlists) {
             applicationIdSuffix = ".full"

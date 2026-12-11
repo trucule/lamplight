@@ -47,7 +47,7 @@ Only files named `lamplight-store` go to a store. Four things keep a build with 
 - A build made without the store key has the package name `com.etducky.lamplight.full`. Both stores refuse a file whose package name differs from the listing.
 - The store workflow has no option to include playlists.
 - The store workflow checks the finished APK and bundle, and fails if the package name is wrong or playlists are present.
-- The file from the ordinary build is named `lamplight-github-playlists.apk`, the app is labelled "Lamplight (GitHub)", and the Profiles screen says which kind of build is running.
+- The file from the ordinary build is named `lamplight-github-playlists.apk`, the app is labelled "Lamplight With IPTV", and the Profiles screen says which kind of build is running.
 
 Because the package names differ, the store build and the GitHub build install side by side, each with its own sign-ins and settings.
 
