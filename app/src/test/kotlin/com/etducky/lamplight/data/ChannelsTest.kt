@@ -12,11 +12,14 @@ class ChannelsTest {
     )
     private val groups = mapOf("p1" to "USA", "p2" to "USA", "p3" to "France")
 
-    private fun names(group: String?, term: String) = channelsMatching(channels, { groups[it] }, group, term).map { it.name }
+    private val starred = setOf("s1", "p2")
+
+    private fun names(group: String?, term: String, favoritesOnly: Boolean = false) =
+        channelsMatching(channels, ChannelFilter(group, term, favoritesOnly), { groups[it] }, { it in starred }).map { it.name }
 
     @Test
     fun `with nothing chosen every channel is listed`() {
-        assertEquals(channels, channelsMatching(channels, { groups[it] }, null, ""))
+        assertEquals(channels, channelsMatching(channels, ChannelFilter(), { groups[it] }, { false }))
         assertEquals(channels.map { it.name }, names(null, "   "))
     }
 
@@ -35,5 +38,22 @@ class ChannelsTest {
         assertEquals(emptyList<String>(), names(null, "abc sports"))
         assertEquals(listOf("ABC News"), names("USA", "news"))
         assertEquals(emptyList<String>(), names("France", "abc"))
+    }
+
+    @Test
+    fun `favorites only keeps starred channels, together with the other filters`() {
+        assertEquals(listOf("Local News", "ABC Kids"), names(null, "", favoritesOnly = true))
+        assertEquals(listOf("ABC Kids"), names("USA", "", favoritesOnly = true))
+        assertEquals(listOf("Local News"), names(null, "news", favoritesOnly = true))
+        assertEquals(emptyList<String>(), names("France", "", favoritesOnly = true))
+    }
+
+    @Test
+    fun `a star is added, taken off, and kept by address for playlist channels`() {
+        assertEquals(setOf("a", "b"), toggleFavorite(setOf("a"), "b"))
+        assertEquals(setOf("a"), toggleFavorite(setOf("a", "b"), "b"))
+        assertEquals(setOf("b"), toggleFavorite(emptySet(), "b"))
+        assertEquals("http://tv/1", favoriteKey("iptv-4", "http://tv/1"))
+        assertEquals("ch9", favoriteKey("ch9", null))
     }
 }

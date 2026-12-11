@@ -2,15 +2,36 @@ package com.etducky.lamplight.data
 
 private val SPACES = Regex("""\s+""")
 
+/** What narrows the channel list in Live TV. The default shows everything. */
+@DoNotMutate
+data class ChannelFilter(val group: String? = null, val term: String = "", val favoritesOnly: Boolean = false)
+
 /**
  * The channels to list in Live TV: those in the chosen group whose name has every word typed, in
- * any order and any case. [groupOf] gives a channel's group by its id. Channels from a media server
- * have none, so they only show while no group is chosen.
+ * any order and any case, and that are starred when only favorites are wanted. [groupOf] gives a
+ * channel's group by its id. Channels from a media server have none, so they only show while no
+ * group is chosen.
  */
-fun channelsMatching(channels: List<Item>, groupOf: (String) -> String?, group: String?, term: String): List<Item> {
+fun channelsMatching(
+    channels: List<Item>,
+    filter: ChannelFilter,
+    groupOf: (String) -> String?,
+    isFavorite: (String) -> Boolean,
+): List<Item> {
     // Nothing typed leaves one empty word, which every name contains.
-    val words = term.trim().split(SPACES)
+    val words = filter.term.trim().split(SPACES)
     return channels.filter { channel ->
-        (group == null || groupOf(channel.id) == group) && words.firstOrNull { !channel.name.contains(it, ignoreCase = true) } == null
+        (filter.group == null || groupOf(channel.id) == filter.group) &&
+            (!filter.favoritesOnly || isFavorite(channel.id)) &&
+            words.firstOrNull { !channel.name.contains(it, ignoreCase = true) } == null
     }
 }
+
+/**
+ * What a starred channel is remembered by. A playlist channel is known by its address, because its
+ * id is only its place in the playlist and moves when the playlist changes.
+ */
+fun favoriteKey(id: String, playlistAddress: String?): String = playlistAddress ?: id
+
+/** Stars a channel, or takes the star off one that has it. */
+fun toggleFavorite(favorites: Set<String>, key: String): Set<String> = if (key in favorites) favorites - key else favorites + key

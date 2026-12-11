@@ -1,6 +1,8 @@
 package com.etducky.lamplight.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,12 +25,15 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.PlaylistChannel
+import com.etducky.lamplight.data.ChannelFilter
 import com.etducky.lamplight.data.channelsMatching
+import com.etducky.lamplight.data.favoriteKey
+import com.etducky.lamplight.data.toggleFavorite
 import com.etducky.lamplight.data.friendlyMessage
 import com.etducky.lamplight.data.GuideSlot
 import com.etducky.lamplight.data.Item
@@ -59,8 +64,15 @@ private data class LiveTv(
 ) {
     val groups: List<String> get() = fromPlaylists.values.mapNotNull { it.group }.distinct().sorted()
 
-    fun matching(group: String?, term: String): List<Item> =
-        channelsMatching(channels, { fromPlaylists[it]?.group }, group?.takeIf { it in groups }, term)
+    fun keyOf(id: String): String = favoriteKey(id, fromPlaylists[id]?.url)
+
+    /** A remembered group that no playlist has any more is ignored. */
+    fun matching(filter: ChannelFilter, favorites: Set<String>): List<Item> = channelsMatching(
+        channels,
+        filter.copy(group = filter.group?.takeIf { it in groups }),
+        groupOf = { fromPlaylists[it]?.group },
+        isFavorite = { keyOf(it) in favorites },
+    )
 }
 
 /** Channels from the media server, when one is signed in, followed by channels from playlists. */
@@ -100,25 +112,40 @@ private suspend fun orNone(request: suspend () -> List<Item>): List<Item> = try 
 fun LiveTvScreen(open: (String) -> Unit) {
     val app = app()
     val load by rememberLoad(cacheKey = "livetv") { loadLiveTv(app) }
-    var group by rememberSaveable { mutableStateOf(app.session.liveTvGroup.ifEmpty { null }) }
-    var term by rememberSaveable { mutableStateOf("") }
-    val pick: (String?) -> Unit = {
-        group = it
-        app.session.liveTvGroup = it.orEmpty()
+    val session = app.session
+    var filter by remember { mutableStateOf(ChannelFilter(session.liveTvGroup.ifEmpty { null }, "", session.liveTvFavoritesOnly)) }
+    var favorites by remember { mutableStateOf(session.favoriteChannels) }
+    // The group and the favorites switch are remembered, so a long channel list opens already narrowed down.
+    val change: (ChannelFilter) -> Unit = {
+        filter = it
+        session.liveTvGroup = it.group.orEmpty()
+        session.liveTvFavoritesOnly = it.favoritesOnly
+    }
+    val star: (String) -> Unit = { key ->
+        favorites = toggleFavorite(favorites, key)
+        session.favoriteChannels = favorites
     }
     LoadView(load) { tv ->
-        val shown = tv.matching(group, term)
+        val shown = tv.matching(filter, favorites)
         LazyColumn(
             contentPadding = PaddingValues(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { LiveTvBar(tv, group, app.session.isLoggedIn, open, pick) }
+            item { LiveTvBar(tv, filter, session.isLoggedIn, open, change) }
             item { ItemRow("Recordings", tv.recordings, open) }
-            item { ChannelSearch(term, shown.size, tv.channels.size) { term = it } }
-            item { GuideHeader(tv) }
+            item { ChannelSearch(filter.term, shown.size, tv.channels.size) { change(filter.copy(term = it)) } }
+            item { GuideHeader(tv, noFavorites = filter.favoritesOnly && shown.isEmpty()) }
             items(shown, key = { it.id }) { channel ->
                 val slots = guideSlots(tv.programs[channel.id].orEmpty(), tv.start, tv.end)
-                GuideRow(channel, tv.fromPlaylists[channel.id]?.logo, slots, onPlay = { open(playerRoute(channel.id, 0)) })
+                val key = tv.keyOf(channel.id)
+                GuideRow(
+                    channel = channel,
+                    logo = tv.fromPlaylists[channel.id]?.logo,
+                    slots = slots,
+                    starred = key in favorites,
+                    onStar = { star(key) },
+                    onPlay = { open(playerRoute(channel.id, 0)) },
+                )
             }
         }
     }
@@ -126,14 +153,18 @@ fun LiveTvScreen(open: (String) -> Unit) {
 
 /** The group filter for playlist channels, and the ways to add channels or a media server. */
 @Composable
-private fun LiveTvBar(tv: LiveTv, group: String?, signedIn: Boolean, open: (String) -> Unit, onGroup: (String?) -> Unit) {
+private fun LiveTvBar(tv: LiveTv, filter: ChannelFilter, signedIn: Boolean, open: (String) -> Unit, onChange: (ChannelFilter) -> Unit) {
+    val group = filter.group?.takeIf { it in tv.groups }
     Column(
         modifier = Modifier.padding(horizontal = SCREEN_PADDING),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Live TV", style = MaterialTheme.typography.headlineSmall)
-            if (tv.groups.isNotEmpty()) PickerChip("Group", group?.takeIf { it in tv.groups }, "All", tv.groups.map { it to it }, onGroup)
+            ToggleChip("Favorites only", filter.favoritesOnly) { onChange(filter.copy(favoritesOnly = !filter.favoritesOnly)) }
+            if (tv.groups.isNotEmpty()) {
+                PickerChip<String>("Group", group, "All", tv.groups.map { it to it }) { onChange(filter.copy(group = it)) }
+            }
             if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Playlists") }
             if (!signedIn) PillButton(onClick = { open(LOGIN) }) { Text("Add a media server") }
         }
@@ -158,23 +189,33 @@ private fun ChannelSearch(term: String, shown: Int, all: Int, onChange: (String)
 }
 
 @Composable
-private fun GuideHeader(tv: LiveTv) {
-    Text(
-        text = "Guide   ${clockTime(tv.start)} to ${clockTime(tv.end)}",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = SCREEN_PADDING, vertical = 8.dp),
-    )
+private fun GuideHeader(tv: LiveTv, noFavorites: Boolean) {
+    Column(Modifier.padding(horizontal = SCREEN_PADDING, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Guide   ${clockTime(tv.start)} to ${clockTime(tv.end)}", style = MaterialTheme.typography.titleMedium)
+        if (noFavorites) Text("No favorite channels here yet. Turn off Favorites only, then press the star beside a channel.", color = Mist)
+    }
 }
 
 /** Every cell tunes the channel. Cell width is proportional to the program's share of the window. */
 @Composable
-private fun GuideRow(channel: Item, logo: String?, slots: List<GuideSlot>, onPlay: () -> Unit) {
+private fun GuideRow(channel: Item, logo: String?, slots: List<GuideSlot>, starred: Boolean, onStar: () -> Unit, onPlay: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = SCREEN_PADDING),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        StarCell(starred, onStar)
         ChannelCell(channel, logo, onPlay)
         slots.forEach { slot -> ProgramCell(slot, onPlay) }
+    }
+}
+
+/** A filled star marks a favorite. Pressing it adds or removes the star. */
+@Composable
+private fun StarCell(starred: Boolean, onStar: () -> Unit) {
+    AppCard(onClick = onStar, modifier = Modifier.width(56.dp).fillMaxHeight()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(if (starred) "\u2605" else "\u2606", style = MaterialTheme.typography.headlineSmall, color = if (starred) Lamp else Mist)
+        }
     }
 }
 

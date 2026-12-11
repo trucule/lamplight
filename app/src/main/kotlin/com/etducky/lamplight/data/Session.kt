@@ -54,6 +54,15 @@ class Session(context: Context) {
         get() = read("liveTvGroup")
         set(value) = write("liveTvGroup", value)
 
+    /** Starred Live TV channels, by the key from favoriteKey. They belong to the device, like the playlists. */
+    var favoriteChannels: Set<String>
+        get() = read("favoriteChannels").split('\n').filter { it.isNotEmpty() }.toSet()
+        set(value) = write("favoriteChannels", value.joinToString("\n"))
+
+    var liveTvFavoritesOnly: Boolean
+        get() = read("liveTvFavoritesOnly") == "true"
+        set(value) = write("liveTvFavoritesOnly", value.toString())
+
     var menuOrder: List<String>
         get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
         set(value) = write("menuOrder", value.joinToString("\n"))
