@@ -49,6 +49,11 @@ class Session(context: Context) {
         get() = runCatching { Json.decodeFromString<List<Playlist>>(read("playlists")) }.getOrDefault(emptyList())
         set(value) = write("playlists", Json.encodeToString(value))
 
+    /** The group last chosen in Live TV, so a long channel list opens already narrowed down. Empty for all. */
+    var liveTvGroup: String
+        get() = read("liveTvGroup")
+        set(value) = write("liveTvGroup", value)
+
     var menuOrder: List<String>
         get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
         set(value) = write("menuOrder", value.joinToString("\n"))

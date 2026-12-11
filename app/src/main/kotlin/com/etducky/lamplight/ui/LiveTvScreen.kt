@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.PlaylistChannel
+import com.etducky.lamplight.data.channelsMatching
 import com.etducky.lamplight.data.friendlyMessage
 import com.etducky.lamplight.data.GuideSlot
 import com.etducky.lamplight.data.Item
@@ -58,8 +59,8 @@ private data class LiveTv(
 ) {
     val groups: List<String> get() = fromPlaylists.values.mapNotNull { it.group }.distinct().sorted()
 
-    fun inGroup(group: String?): List<Item> =
-        if (group == null) channels else channels.filter { fromPlaylists[it.id]?.group == group }
+    fun matching(group: String?, term: String): List<Item> =
+        channelsMatching(channels, { fromPlaylists[it]?.group }, group?.takeIf { it in groups }, term)
 }
 
 /** Channels from the media server, when one is signed in, followed by channels from playlists. */
@@ -99,16 +100,23 @@ private suspend fun orNone(request: suspend () -> List<Item>): List<Item> = try 
 fun LiveTvScreen(open: (String) -> Unit) {
     val app = app()
     val load by rememberLoad(cacheKey = "livetv") { loadLiveTv(app) }
-    var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var group by rememberSaveable { mutableStateOf(app.session.liveTvGroup.ifEmpty { null }) }
+    var term by rememberSaveable { mutableStateOf("") }
+    val pick: (String?) -> Unit = {
+        group = it
+        app.session.liveTvGroup = it.orEmpty()
+    }
     LoadView(load) { tv ->
+        val shown = tv.matching(group, term)
         LazyColumn(
             contentPadding = PaddingValues(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { LiveTvBar(tv, group, app.session.isLoggedIn, open) { group = it } }
+            item { LiveTvBar(tv, group, app.session.isLoggedIn, open, pick) }
             item { ItemRow("Recordings", tv.recordings, open) }
+            item { ChannelSearch(term, shown.size, tv.channels.size) { term = it } }
             item { GuideHeader(tv) }
-            items(tv.inGroup(group)) { channel ->
+            items(shown, key = { it.id }) { channel ->
                 val slots = guideSlots(tv.programs[channel.id].orEmpty(), tv.start, tv.end)
                 GuideRow(channel, tv.fromPlaylists[channel.id]?.logo, slots, onPlay = { open(playerRoute(channel.id, 0)) })
             }
@@ -125,12 +133,27 @@ private fun LiveTvBar(tv: LiveTv, group: String?, signedIn: Boolean, open: (Stri
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Live TV", style = MaterialTheme.typography.headlineSmall)
-            if (tv.groups.isNotEmpty()) PickerChip("Group", group, "All", tv.groups.map { it to it }, onGroup)
+            if (tv.groups.isNotEmpty()) PickerChip("Group", group?.takeIf { it in tv.groups }, "All", tv.groups.map { it to it }, onGroup)
             if (BuildConfig.IPTV) PillButton(onClick = { open(PLAYLISTS) }) { Text("Playlists") }
             if (!signedIn) PillButton(onClick = { open(LOGIN) }) { Text("Add a media server") }
         }
         tv.playlistProblem?.let { Text(it, color = Mist) }
         if (tv.channels.isEmpty()) Text("No channels yet.", color = Mist)
+    }
+}
+
+/** Narrows the channel list by name. A playlist can hold thousands of channels. */
+@Composable
+private fun ChannelSearch(term: String, shown: Int, all: Int, onChange: (String) -> Unit) {
+    Row(
+        modifier = Modifier.padding(horizontal = SCREEN_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppTextField("Search channels", term, Modifier.width(420.dp), onChange = onChange)
+        VoiceButton(onHeard = onChange)
+        if (term.isNotEmpty()) PillButton(onClick = { onChange("") }) { Text("Clear") }
+        Text("$shown of $all channels", color = Mist)
     }
 }
 
