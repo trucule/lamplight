@@ -1,8 +1,5 @@
 package com.etducky.lamplight.data
 
-/** Opening at power-on is for televisions, in builds that include it. */
-fun bootStartOffered(inBuild: Boolean, isTv: Boolean): Boolean = inBuild && isTv
-
 /** Kiosk mode replaces the home screen. Fire TV does not allow that, so it is not offered there. */
 fun kioskOffered(inBuild: Boolean, isTv: Boolean, isFireTv: Boolean): Boolean = inBuild && isTv && !isFireTv
 

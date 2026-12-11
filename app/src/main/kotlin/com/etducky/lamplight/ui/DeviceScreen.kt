@@ -22,17 +22,16 @@ import androidx.tv.material3.Text
 import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.DeviceModes
 import com.etducky.lamplight.data.bootPermissionCommand
-import com.etducky.lamplight.data.bootStartOffered
 import com.etducky.lamplight.data.disableCommands
 import com.etducky.lamplight.data.enableCommands
 import com.etducky.lamplight.data.kioskOffered
 import com.etducky.lamplight.data.otherHomeApps
 
-/** Whether this build and device have anything to show on the device screen. */
+/** The device screen is for televisions. Opening at power-on means little on a tablet or phone. */
 @Composable
-fun deviceScreenOffered(): Boolean = bootStartOffered(BuildConfig.DEVICE_MODES, LocalIsTv.current)
+fun deviceScreenOffered(): Boolean = LocalIsTv.current
 
-/** Opening at power-on and kiosk mode. Both are off until turned on here, and both are undone here. */
+/** Opening at power-on and, in builds that have it, kiosk mode. Both are off until turned on here, and both are undone here. */
 @Composable
 fun DeviceScreen() {
     val context = LocalContext.current
@@ -50,7 +49,7 @@ fun DeviceScreen() {
                 atBoot = !atBoot
                 session.startAtBoot = atBoot
             }
-            if (kioskOffered(BuildConfig.DEVICE_MODES, LocalIsTv.current, DeviceModes.isFireTv(context))) {
+            if (kioskOffered(BuildConfig.KIOSK, LocalIsTv.current, DeviceModes.isFireTv(context))) {
                 ToggleChip("Kiosk mode", kiosk) {
                     kiosk = !kiosk
                     DeviceModes.setHomeApp(context, kiosk)

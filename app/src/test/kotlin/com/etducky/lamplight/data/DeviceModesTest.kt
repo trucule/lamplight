@@ -7,14 +7,7 @@ import org.junit.Test
 
 class DeviceModesTest {
     @Test
-    fun `opening at power-on is offered on televisions in builds that include it`() {
-        assertTrue(bootStartOffered(inBuild = true, isTv = true))
-        assertFalse(bootStartOffered(inBuild = true, isTv = false))
-        assertFalse(bootStartOffered(inBuild = false, isTv = true))
-    }
-
-    @Test
-    fun `kiosk mode is offered on televisions other than Fire TV`() {
+    fun `kiosk mode is offered on televisions other than Fire TV, in builds that include it`() {
         assertTrue(kioskOffered(inBuild = true, isTv = true, isFireTv = false))
         assertFalse(kioskOffered(inBuild = true, isTv = true, isFireTv = true))
         assertFalse(kioskOffered(inBuild = true, isTv = false, isFireTv = false))

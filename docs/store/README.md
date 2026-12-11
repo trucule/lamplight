@@ -49,6 +49,8 @@ Only files named `lamplight-store` go to a store. Four things keep a build with 
 - The store workflow checks the finished APK and bundle, and fails if the package name is wrong or playlists are present.
 - The file from the ordinary build is named `lamplight-github-playlists.apk`, the app is labelled "Lamplight With IPTV", and the Profiles screen says which kind of build is running.
 
+Kiosk mode, which makes the app a home screen, is also only in builds made without the store key, and the store workflow's check fails if it finds it. Opening at power-on is in every build. It is off until someone turns it on, and it is why the store listing shows the "run at startup" permission.
+
 Because the package names differ, the store build and the GitHub build install side by side, each with its own sign-ins and settings.
 
 ## Listing text
