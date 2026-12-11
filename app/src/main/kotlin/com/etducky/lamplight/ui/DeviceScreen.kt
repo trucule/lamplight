@@ -27,11 +27,11 @@ import com.etducky.lamplight.data.enableCommands
 import com.etducky.lamplight.data.kioskOffered
 import com.etducky.lamplight.data.otherHomeApps
 
-/** The device screen is for televisions. Opening at power-on means little on a tablet or phone. */
+/** The device screen is for televisions, in builds that have opening at power-on and kiosk mode. */
 @Composable
-fun deviceScreenOffered(): Boolean = LocalIsTv.current
+fun deviceScreenOffered(): Boolean = BuildConfig.KIOSK && LocalIsTv.current
 
-/** Opening at power-on and, in builds that have it, kiosk mode. Both are off until turned on here, and both are undone here. */
+/** Opening at power-on and kiosk mode. Both are off until turned on here, and both are undone here. */
 @Composable
 fun DeviceScreen() {
     val context = LocalContext.current

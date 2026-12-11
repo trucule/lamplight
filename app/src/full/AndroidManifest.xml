@@ -2,6 +2,12 @@
 <!-- Merged into builds made without the store key. Store builds have none of this. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- For "Open at power-on", which is off until turned on in the app. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android only lets an app open itself after start-up when it holds this, and some devices will not
+         grant it to an app that has not asked for it here. Lamplight draws nothing over other apps. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Lets the device screen name the other home apps, so its instructions fit the device. -->
     <queries>
         <intent>
@@ -20,6 +26,17 @@
     </queries>
 
     <application>
+        <!-- Does nothing unless "Open at power-on" has been turned on in the app. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <!-- Devices hand this out to one app after another. A high priority puts the app early in that line. -->
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Makes Lamplight a home app. Off until kiosk mode is turned on in the app. -->
         <activity-alias
             android:name=".HomeAlias"

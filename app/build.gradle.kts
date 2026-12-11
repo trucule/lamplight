@@ -22,7 +22,7 @@ android {
         // own so that neither store will take it as an update to the listed app.
         val playlists = System.getenv("STORE_KEYSTORE").isNullOrEmpty()
         buildConfigField("boolean", "IPTV", playlists.toString())
-        // Kiosk mode comes with the same builds. Its manifest entries are in src/full.
+        // Opening at power-on and kiosk mode come with the same builds. Their manifest entries are in src/full.
         buildConfigField("boolean", "KIOSK", playlists.toString())
         resValue("string", "app_name", if (playlists) "Lamplight With IPTV" else "Lamplight")
         manifestPlaceholders["playlists"] = if (playlists) "included" else "left-out"
