@@ -17,6 +17,10 @@ android {
         // Stores refuse an upload whose number is not higher than the last, so store builds count up by themselves.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
+        // Playlists for live TV are left out of the builds that go to the app stores. Everything
+        // built without the store key has them, and LAMPLIGHT_IPTV can say otherwise either way.
+        val playlists = System.getenv("LAMPLIGHT_IPTV")?.toBooleanStrictOrNull() ?: System.getenv("STORE_KEYSTORE").isNullOrEmpty()
+        buildConfigField("boolean", "IPTV", playlists.toString())
     }
 
     // Test builds are signed with the key in the repository so each build can be installed over the
@@ -59,6 +63,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

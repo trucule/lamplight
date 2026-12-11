@@ -22,7 +22,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.etducky.lamplight.data.MediaServer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.etducky.lamplight.LamplightApp
+import com.etducky.lamplight.data.PLAYLISTS_ENABLED
+import com.etducky.lamplight.data.PlaylistChannel
+import com.etducky.lamplight.data.friendlyMessage
 import com.etducky.lamplight.data.GuideSlot
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.guideSlots
@@ -45,15 +51,38 @@ private data class LiveTv(
     val recordings: List<Item>,
     val start: Instant,
     val end: Instant,
-)
+    /** Playlist channels by id, for their logos and groups. Server channels are not in here. */
+    val fromPlaylists: Map<String, PlaylistChannel> = emptyMap(),
+    /** Set when the playlists could not be loaded. The server's channels still show. */
+    val playlistProblem: String? = null,
+) {
+    val groups: List<String> get() = fromPlaylists.values.mapNotNull { it.group }.distinct().sorted()
 
-private suspend fun loadLiveTv(api: MediaServer): LiveTv = coroutineScope {
+    fun inGroup(group: String?): List<Item> =
+        if (group == null) channels else channels.filter { fromPlaylists[it.id]?.group == group }
+}
+
+/** Channels from the media server, when one is signed in, followed by channels from playlists. */
+private suspend fun loadLiveTv(app: LamplightApp): LiveTv = coroutineScope {
+    val api = app.api
+    val signedIn = app.session.isLoggedIn
     val start = Instant.now()
     val end = start.plus(Duration.ofHours(GUIDE_HOURS))
-    val channels = async { api.channels() }
-    val programs = async { orNone { api.programs(start.toString(), end.toString()) } }
-    val recordings = async { orNone { api.recordings() } }
-    LiveTv(channels.await(), programs.await().groupBy { it.channelId }, recordings.await(), start, end)
+    val channels = async { orNone { if (signedIn) api.channels() else emptyList() } }
+    val programs = async { orNone { if (signedIn) api.programs(start.toString(), end.toString()) else emptyList() } }
+    val recordings = async { orNone { if (signedIn) api.recordings() else emptyList() } }
+    val playlists = async { runCatching { app.playlists.load() } }
+    val lists = playlists.await()
+    val extra = lists.getOrNull()
+    LiveTv(
+        channels = channels.await() + extra?.channels.orEmpty().map { it.toItem() },
+        programs = (programs.await() + extra?.programs.orEmpty()).groupBy { it.channelId },
+        recordings = recordings.await(),
+        start = start,
+        end = end,
+        fromPlaylists = extra?.channels.orEmpty().associateBy { it.id },
+        playlistProblem = lists.exceptionOrNull()?.let { "The playlists could not be loaded: ${friendlyMessage(it)}" },
+    )
 }
 
 /** A server with no guide or no DVR answers these calls with an error. The channel list still works. */
@@ -68,20 +97,40 @@ private suspend fun orNone(request: suspend () -> List<Item>): List<Item> = try 
 /** Recordings on top, then one guide row per channel covering the next few hours. */
 @Composable
 fun LiveTvScreen(open: (String) -> Unit) {
-    val api = app().api
-    val load by rememberLoad(cacheKey = "livetv") { loadLiveTv(api) }
+    val app = app()
+    val load by rememberLoad(cacheKey = "livetv") { loadLiveTv(app) }
+    var group by rememberSaveable { mutableStateOf<String?>(null) }
     LoadView(load) { tv ->
         LazyColumn(
             contentPadding = PaddingValues(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item { LiveTvBar(tv, group, app.session.isLoggedIn, open) { group = it } }
             item { ItemRow("Recordings", tv.recordings, open) }
             item { GuideHeader(tv) }
-            items(tv.channels) { channel ->
+            items(tv.inGroup(group)) { channel ->
                 val slots = guideSlots(tv.programs[channel.id].orEmpty(), tv.start, tv.end)
-                GuideRow(channel, slots, onPlay = { open(playerRoute(channel.id, 0)) })
+                GuideRow(channel, tv.fromPlaylists[channel.id]?.logo, slots, onPlay = { open(playerRoute(channel.id, 0)) })
             }
         }
+    }
+}
+
+/** The group filter for playlist channels, and the ways to add channels or a media server. */
+@Composable
+private fun LiveTvBar(tv: LiveTv, group: String?, signedIn: Boolean, open: (String) -> Unit, onGroup: (String?) -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = SCREEN_PADDING),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Live TV", style = MaterialTheme.typography.headlineSmall)
+            if (tv.groups.isNotEmpty()) PickerChip("Group", group, "All", tv.groups.map { it to it }, onGroup)
+            if (PLAYLISTS_ENABLED) PillButton(onClick = { open(PLAYLISTS) }) { Text("Playlists") }
+            if (!signedIn) PillButton(onClick = { open(LOGIN) }) { Text("Add a media server") }
+        }
+        tv.playlistProblem?.let { Text(it, color = Mist) }
+        if (tv.channels.isEmpty()) Text("No channels yet.", color = Mist)
     }
 }
 
@@ -96,18 +145,18 @@ private fun GuideHeader(tv: LiveTv) {
 
 /** Every cell tunes the channel. Cell width is proportional to the program's share of the window. */
 @Composable
-private fun GuideRow(channel: Item, slots: List<GuideSlot>, onPlay: () -> Unit) {
+private fun GuideRow(channel: Item, logo: String?, slots: List<GuideSlot>, onPlay: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = SCREEN_PADDING),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ChannelCell(channel, onPlay)
+        ChannelCell(channel, logo, onPlay)
         slots.forEach { slot -> ProgramCell(slot, onPlay) }
     }
 }
 
 @Composable
-private fun ChannelCell(channel: Item, onPlay: () -> Unit) {
+private fun ChannelCell(channel: Item, logo: String?, onPlay: () -> Unit) {
     val api = app().api
     AppCard(onClick = onPlay, modifier = Modifier.width(190.dp).fillMaxHeight()) {
         Row(
@@ -116,7 +165,7 @@ private fun ChannelCell(channel: Item, onPlay: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
-                model = api.squareUrl(channel),
+                model = logo ?: api.squareUrl(channel),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(48.dp),

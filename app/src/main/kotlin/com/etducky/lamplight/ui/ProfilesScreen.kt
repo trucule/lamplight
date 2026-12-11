@@ -18,6 +18,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.LANGUAGES
 import com.etducky.lamplight.data.NO_SUBTITLES
+import com.etducky.lamplight.data.PLAYLISTS_ENABLED
 import com.etducky.lamplight.data.Session
 import com.etducky.lamplight.data.TrackDefaults
 
@@ -26,7 +27,7 @@ import com.etducky.lamplight.data.TrackDefaults
  * a server, so this is also how to move between your own server and a friend's.
  */
 @Composable
-fun ProfilesScreen(onSwitched: () -> Unit, onAdd: () -> Unit, onSignedOut: () -> Unit) {
+fun ProfilesScreen(onSwitched: () -> Unit, open: (String) -> Unit, onSignedOut: () -> Unit) {
     val session = app().session
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -43,7 +44,8 @@ fun ProfilesScreen(onSwitched: () -> Unit, onAdd: () -> Unit, onSignedOut: () ->
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PillButton(onClick = onAdd, modifier = Modifier.initialFocus()) { Text("Add a server or profile") }
+            PillButton(onClick = { open(LOGIN) }, modifier = Modifier.initialFocus()) { Text("Add a server or profile") }
+            if (PLAYLISTS_ENABLED) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
             if (session.isLoggedIn) {
                 PillButton(onClick = {
                     session.signOut()

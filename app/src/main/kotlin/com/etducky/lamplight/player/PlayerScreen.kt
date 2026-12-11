@@ -50,6 +50,7 @@ import com.etducky.lamplight.data.DeviceCodecs
 import com.etducky.lamplight.data.ExternalSubtitle
 import com.etducky.lamplight.data.Item
 import com.etducky.lamplight.data.PlaybackReport
+import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.StreamPlan
 import com.etducky.lamplight.data.TICKS_PER_MS
 import com.etducky.lamplight.data.TrackChoice
@@ -95,7 +96,7 @@ fun PlayerScreen(
     var picked by remember(itemId) { mutableStateOf(choice) }
     var startAt by rememberSaveable(itemId) { mutableLongStateOf(startTicks) }
     val load by rememberLoad(itemId, picked) {
-        coroutineScope {
+        app.playlists.stream(itemId)?.let { (channel, plan) -> PlayerData(channel, plan, null, picked) } ?: coroutineScope {
             val codecs = if (picked.convert) DeviceCodecs.NONE else deviceCodecs(context)
             val loaded = app.api.item(itemId)
             // Streams not picked by hand follow the viewer's default languages before the server is asked.
@@ -136,7 +137,7 @@ private fun Playback(
     val stage = LocalVideoStage.current
     val player = remember {
         app.music.stop()
-        buildPlayer(context, app.api.streamHeaders).apply { start(plan, startTicks) }
+        buildPlayer(context, app.headersFor(plan)).apply { start(plan, startTicks) }
     }
     var error by remember { mutableStateOf<String?>(null) }
     var controlsShown by remember { mutableStateOf(false) }
@@ -148,7 +149,7 @@ private fun Playback(
         // A problem with the original file is answered by switching to a converted stream at the same
         // position. A problem with a converted stream has no further fallback, so it is shown.
         val listener = playerListener(onEnded = onEnded) { problem ->
-            if (plan.isTranscode) error = problem else restartWith(choice.copy(convert = true))
+            if (plan.canConvert) restartWith(choice.copy(convert = true)) else error = problem
         }
         val decoderWatch = decoderListener { decoder = it }
         val audioPick = audioPicker(player, plan.audioOrdinal)
@@ -165,13 +166,13 @@ private fun Playback(
             stage.hide()
             player.removeAnalyticsListener(decoderWatch)
             player.removeListener(audioPick)
-            app.reportStopped(report(plan, player))
+            app.reportEnd(plan, report(plan, player))
             app.browseCache.markStale()
             player.removeListener(listener)
             player.release()
         }
     }
-    LaunchedEffect(player) { reportWhilePlaying(app.api) { report(plan, player) } }
+    LaunchedEffect(player) { app.reportPlaying(plan) { report(plan, player) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
     val position by positionOf(player)
@@ -214,6 +215,25 @@ private fun OptionsLayer(
     }
 }
 
+private fun streamSource(plan: StreamPlan): String = when {
+    plan.local -> "Playlist channel"
+    plan.isTranscode -> "Converted by the server"
+    else -> "Original file"
+}
+
+// A playlist channel has nothing to do with the media server: no sign-in is sent to it, and nothing about it is reported.
+
+private fun LamplightApp.headersFor(plan: StreamPlan): Map<String, String> =
+    if (plan.local) emptyMap() else api.streamHeaders
+
+private suspend fun LamplightApp.reportPlaying(plan: StreamPlan, current: () -> PlaybackReport) {
+    if (!plan.local) reportWhilePlaying(api, current)
+}
+
+private fun LamplightApp.reportEnd(plan: StreamPlan, report: PlaybackReport) {
+    if (!plan.local) reportStopped(report)
+}
+
 /** Menu opens the options at any time. Up opens them while the player's own controls are out of the way. */
 private fun opensOptions(event: KeyEvent, controlsShown: Boolean): Boolean {
     val pressed = event.action == KeyEvent.ACTION_DOWN
@@ -227,7 +247,7 @@ private fun opensOptions(event: KeyEvent, controlsShown: Boolean): Boolean {
  */
 @OptIn(UnstableApi::class)
 private fun streamSummary(plan: StreamPlan, video: Format?, decoder: String, frames: Int): String {
-    val source = if (plan.isTranscode) "Converted by the server" else "Original file"
+    val source = streamSource(plan)
     val picture = video?.let { "${it.codecs ?: it.sampleMimeType.orEmpty()}  ${it.width}x${it.height}     ${dynamicRange(it)}" }
     return listOf(source, picture ?: "no video playing", decoder, "$frames frames shown").filter { it.isNotEmpty() }.joinToString("     ")
 }

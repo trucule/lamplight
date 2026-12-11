@@ -44,6 +44,11 @@ class Session(context: Context) {
             write("subtitleDefault", value.subtitles)
         }
 
+    /** Live TV playlists. They belong to the device, not to a profile, so they stay through sign-in and sign-out. */
+    var playlists: List<Playlist>
+        get() = runCatching { Json.decodeFromString<List<Playlist>>(read("playlists")) }.getOrDefault(emptyList())
+        set(value) = write("playlists", Json.encodeToString(value))
+
     var menuOrder: List<String>
         get() = read("menuOrder").split('\n').filter { it.isNotEmpty() }
         set(value) = write("menuOrder", value.joinToString("\n"))

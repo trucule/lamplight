@@ -21,8 +21,13 @@ data class StreamPlan(
      * file can leave the language out.
      */
     val audioOrdinal: Int = -1,
+    /** True for a playlist channel, which plays straight from its address with no media server involved. */
+    val local: Boolean = false,
 ) {
     val playMethod: String get() = if (isTranscode) "Transcode" else "DirectStream"
+
+    /** Whether asking the server to convert the stream is still an option when this one fails. */
+    val canConvert: Boolean get() = !isTranscode && !local
 }
 
 private val SUBTITLE_MIME_BY_EXTENSION = mapOf(
@@ -30,6 +35,18 @@ private val SUBTITLE_MIME_BY_EXTENSION = mapOf(
     "vtt" to "text/vtt",
     "ass" to "text/x-ssa",
     "ssa" to "text/x-ssa",
+)
+
+/** A stream that is just an address, as a playlist channel is. */
+fun localPlan(id: String, url: String) = StreamPlan(
+    itemId = id,
+    url = url,
+    isTranscode = false,
+    mediaSourceId = "",
+    playSessionId = null,
+    liveStreamId = null,
+    subtitles = emptyList(),
+    local = true,
 )
 
 /**

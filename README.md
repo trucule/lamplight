@@ -35,6 +35,8 @@ The account and server names in these pictures are placeholders.
 - Picture options during playback: resolution, frame rate and version. Press Menu, or press Up while the player's controls are hidden. The server converts the stream to fit.
 - Default audio and subtitle languages, set on the Profiles screen, replace the track a file or server marks as default. The audio track can also be changed during playback from the same options panel.
 - Tablets and phones: the same screens work by touch, in landscape. Screens shorter than a television picture are drawn smaller so whole layouts fit. This part is new and less tested than the television side.
+- Live TV is one menu entry, whether the channels come from the media server, from playlists or both.
+- Live TV playlists (builds from this repository only, not the app store versions): add the address of an M3U playlist, and of an XMLTV guide if there is one. Channels can be filtered by the playlist's groups. Playlists work with no media server at all, or beside any of them. Lamplight supplies no channels.
 - Back closes the player's controls or options first, and leaves the video only from a bare picture.
 - Grids load more as you scroll and keep their place when you come back from a detail page.
 - Detail pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.

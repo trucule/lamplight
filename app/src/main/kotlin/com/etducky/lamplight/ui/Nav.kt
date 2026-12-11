@@ -14,14 +14,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.etducky.lamplight.data.Item
+import com.etducky.lamplight.data.PLAYLISTS_ENABLED
 import com.etducky.lamplight.data.Session
 import com.etducky.lamplight.data.TrackChoice
 import com.etducky.lamplight.player.NowPlayingScreen
 import com.etducky.lamplight.player.PlayerScreen
 
-private const val LOGIN = "login"
+const val LOGIN = "login"
+const val PLAYLISTS = "playlists"
 private const val HOME = "home"
-private const val LIVE_TV = "livetv"
+const val LIVE_TV = "livetv"
 private const val PLAYER = "player/{id}/{start}/{audio}/{subtitle}/{version}/{convert}"
 private const val DEFAULT_VERSION = "-"
 const val DISCOVER = "discover"
@@ -61,6 +63,8 @@ fun routeFor(item: Item): String {
 private fun startRoute(session: Session): String = when {
     session.isLoggedIn -> HOME
     session.profiles.isNotEmpty() -> PROFILES
+    // Playlists alone are enough to use the app, with no media server at all.
+    PLAYLISTS_ENABLED && session.playlists.isNotEmpty() -> LIVE_TV
     else -> LOGIN
 }
 
@@ -81,8 +85,9 @@ fun AppNav() {
 
     Column(Modifier.fillMaxSize()) {
         NavHost(nav, startDestination = startRoute(app.session), modifier = Modifier.weight(1f)) {
-            composable(LOGIN) { RememberFocus { LoginScreen(onSignedIn = restart) } }
-            composable(PROFILES) { RememberFocus { ProfilesScreen(onSwitched = restart, onAdd = { open(LOGIN) }, onSignedOut = restart) } }
+            composable(LOGIN) { RememberFocus { LoginScreen(onSignedIn = restart, open = open) } }
+            composable(PROFILES) { RememberFocus { ProfilesScreen(onSwitched = restart, open = open, onSignedOut = restart) } }
+            composable(PLAYLISTS) { RememberFocus { PlaylistsScreen(onChanged = restart) } }
             composable(HOME) { RememberFocus { HomeScreen(open) } }
             composable(BROWSE_ALL) { RememberFocus { BrowseScreen(parentId = null, music = false, open = open) } }
             composable("library/{id}") { RememberFocus { BrowseScreen(it.arg("id"), music = false, open = open) } }

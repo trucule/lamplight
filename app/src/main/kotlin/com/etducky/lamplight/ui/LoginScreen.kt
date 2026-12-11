@@ -21,6 +21,7 @@ import androidx.tv.material3.Text
 import com.etducky.lamplight.data.LinkCode
 import com.etducky.lamplight.data.LinkedServer
 import com.etducky.lamplight.data.MediaServer
+import com.etducky.lamplight.data.PLAYLISTS_ENABLED
 import com.etducky.lamplight.data.ServerKind
 import com.etducky.lamplight.data.friendlyMessage
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,7 @@ private val FIELD = Modifier.width(480.dp)
  * a username and password for Emby and Jellyfin, a link code for Plex.
  */
 @Composable
-fun LoginScreen(onSignedIn: () -> Unit) {
+fun LoginScreen(onSignedIn: () -> Unit, open: (String) -> Unit) {
     val app = app()
     var kind by rememberSaveable { mutableStateOf(app.session.kind) }
     var server by rememberSaveable { mutableStateOf("") }
@@ -56,6 +57,7 @@ fun LoginScreen(onSignedIn: () -> Unit) {
             AppTextField("Server address, for example media.example.com", server, FIELD) { server = it }
             PasswordSignIn(api, server, onSignedIn)
         }
+        if (PLAYLISTS_ENABLED) PillButton(onClick = { open(PLAYLISTS) }) { Text("Live TV playlists") }
     }
 }
 

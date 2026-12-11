@@ -4,6 +4,11 @@ name: Store build
 # upload key kept in this repository's secrets: an app bundle for Google Play and an APK for Amazon.
 on:
   workflow_dispatch:
+    inputs:
+      playlists:
+        description: "Include live TV playlists. For your own devices only. Never upload this build to a store."
+        type: boolean
+        default: false
 
 jobs:
   store:
@@ -13,6 +18,7 @@ jobs:
       STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
       STORE_KEY_ALIAS: ${{ secrets.STORE_KEY_ALIAS }}
       VERSION_CODE: ${{ github.run_number }}
+      LAMPLIGHT_IPTV: ${{ inputs.playlists }}
     steps:
       # This repository uses SHA-256 object names, which actions/checkout@v4 cannot fetch.
       - name: Check out
@@ -37,7 +43,7 @@ jobs:
         run: ./gradlew bundleRelease assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: lamplight-store
+          name: ${{ inputs.playlists && 'lamplight-personal-with-playlists' || 'lamplight-store' }}
           path: |
             app/build/outputs/bundle/release/app-release.aab
             app/build/outputs/apk/release/app-release.apk
