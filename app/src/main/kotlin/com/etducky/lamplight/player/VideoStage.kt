@@ -3,6 +3,9 @@ package com.etducky.lamplight.player
 import android.graphics.Color
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import androidx.media3.ui.DefaultTimeBar
+import androidx.media3.ui.R
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +29,7 @@ class VideoStage(private val view: PlayerView, private val front: View) {
     var keys: ((KeyEvent) -> Boolean)? = null
 
     init {
+        styleControls()
         view.setShowSubtitleButton(true)
         view.setBackgroundColor(Color.BLACK)
         view.isFocusable = true
@@ -65,6 +69,40 @@ class VideoStage(private val view: PlayerView, private val front: View) {
     fun focus() {
         view.post { view.requestFocus() }
     }
+
+    /**
+     * Makes the stock controls easier to follow with a remote. The button in focus grows, the
+     * rewind and fast-forward buttons get the same lamp-yellow frame as the rest, and the time bar
+     * is lamp yellow and moves five seconds for each press of Left or Right.
+     */
+    private fun styleControls() {
+        focusable(view).forEach { button ->
+            button.setOnFocusChangeListener { changed, focused ->
+                val scale = if (focused) FOCUS_SCALE else 1f
+                changed.animate().scaleX(scale).scaleY(scale).setDuration(FOCUS_MS).start()
+            }
+        }
+        // These two carry their icon as their background, so the frame goes in front of it.
+        listOf(R.id.exo_rew_with_amount, R.id.exo_ffwd_with_amount).forEach { id ->
+            view.findViewById<View>(id)?.foreground = view.context.getDrawable(com.etducky.lamplight.R.drawable.player_focus)
+        }
+        view.findViewById<DefaultTimeBar>(R.id.exo_progress)?.apply {
+            setKeyTimeIncrement(BAR_STEP_MS)
+            setPlayedColor(LAMP)
+            setScrubberColor(LAMP)
+        }
+    }
+
+    private fun focusable(root: View): List<View> {
+        val group = root as? ViewGroup
+        val children = (0 until (group?.childCount ?: 0)).flatMap { focusable(group!!.getChildAt(it)) }
+        return if (root.isFocusable && root !== view && root !is DefaultTimeBar) children + root else children
+    }
 }
+
+private const val FOCUS_SCALE = 1.2f
+private const val FOCUS_MS = 120L
+private const val BAR_STEP_MS = 5_000L
+private val LAMP = Color.rgb(0xF2, 0xB4, 0x5C)
 
 val LocalVideoStage = staticCompositionLocalOf<VideoStage> { error("No video stage") }

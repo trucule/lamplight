@@ -1,5 +1,10 @@
 package com.etducky.lamplight.data
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 @DoNotMutate
 data class ExternalSubtitle(val url: String, val mimeType: String, val language: String?, val label: String?)
 
@@ -41,6 +46,36 @@ private val SUBTITLE_MIME_BY_EXTENSION = mapOf(
 )
 
 /** A stream that is just an address, as a playlist channel is. */
+private val SEEK_STEPS = listOf(15 to 60_000L, 5 to 30_000L, 0 to 10_000L)
+
+/** How far one press of Left or Right moves: ten seconds, growing to thirty and then sixty while the button is held. */
+fun seekStepMs(repeats: Int): Long = SEEK_STEPS.first { repeats >= it.first }.second
+
+/** Where a move lands. It stays inside the title, or at least at or after its start when the length is not known. */
+fun seekTarget(positionMs: Long, durationMs: Long, moveMs: Long): Long {
+    val moved = maxOf(0L, positionMs + moveMs)
+    return if (durationMs > 0) minOf(moved, durationMs) else moved
+}
+
+/** When the title will finish if it plays on from here. Null for live channels and anything else with no known length. */
+fun endsAt(now: Instant, positionMs: Long, durationMs: Long): Instant? =
+    if (durationMs <= 0 || positionMs > durationMs) null else now.plusMillis(durationMs - positionMs)
+
+fun clockText(time: Instant, zone: ZoneId, locale: Locale): String =
+    DateTimeFormatter.ofPattern("h:mm a", locale).format(time.atZone(zone))
+
+/** The time of day, and when the title ends when that is known: "10:47 PM     Ends 11:52 PM". */
+fun playbackClock(now: Instant, positionMs: Long, durationMs: Long, zone: ZoneId, locale: Locale): String {
+    val end = endsAt(now, positionMs, durationMs)?.let { "Ends ${clockText(it, zone, locale)}" }
+    return listOfNotNull(clockText(now, zone, locale), end).joinToString("     ")
+}
+
+/** "42:10 / 2:35:00", or the position alone when the length is not known. */
+fun positionText(positionMs: Long, durationMs: Long): String {
+    val length = durationMs.takeIf { it > 0 }?.let { formatTicks(it * TICKS_PER_MS) }
+    return listOfNotNull(formatTicks(maxOf(0L, positionMs) * TICKS_PER_MS), length).joinToString(" / ")
+}
+
 fun localPlan(id: String, url: String, headers: Map<String, String> = emptyMap()) = StreamPlan(
     itemId = id,
     url = url,

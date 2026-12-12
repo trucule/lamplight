@@ -223,6 +223,38 @@ class LogicTest {
     }
 
     @Test
+    fun `moving through a title starts at ten seconds and speeds up while held`() {
+        assertEquals(listOf(10_000L, 10_000L, 30_000L, 30_000L, 60_000L, 60_000L), listOf(0, 4, 5, 14, 15, 99).map(::seekStepMs))
+        assertEquals(70_000L, seekTarget(60_000, 600_000, 10_000))
+        assertEquals(600_000L, seekTarget(595_000, 600_000, 10_000))
+        assertEquals(0L, seekTarget(4_000, 600_000, -10_000))
+        assertEquals(0L, seekTarget(10_000, 600_000, -10_000))
+        assertEquals(14_000L, seekTarget(4_000, 0, 10_000))
+        assertEquals(14_000L, seekTarget(4_000, Long.MIN_VALUE + 1, 10_000))
+        assertEquals(1L, seekTarget(0, 1, 10_000))
+    }
+
+    @Test
+    fun `the clock gives the time and when the title ends`() {
+        val now = Instant.parse("2026-12-12T06:47:30Z")
+        val zone = java.time.ZoneId.of("America/Los_Angeles")
+        val us = java.util.Locale.US
+        assertEquals("10:47 PM", clockText(now, zone, us))
+        assertEquals("6:47 AM", clockText(now, java.time.ZoneOffset.UTC, us))
+        assertEquals(now.plusSeconds(3900), endsAt(now, 600_000, 4_500_000))
+        assertEquals(now, endsAt(now, 4_500_000, 4_500_000))
+        assertNull(endsAt(now, 4_500_001, 4_500_000))
+        assertNull(endsAt(now, 0, 0))
+        assertNull(endsAt(now, 0, Long.MIN_VALUE + 1))
+        assertEquals(now.plusMillis(1), endsAt(now, 0, 1))
+        assertEquals("10:47 PM     Ends 11:52 PM", playbackClock(now, 600_000, 4_500_000, zone, us))
+        assertEquals("10:47 PM", playbackClock(now, 600_000, 0, zone, us))
+        assertEquals("${formatTicks(6_000_000_000L)} / ${formatTicks(45_000_000_000L)}", positionText(600_000, 4_500_000))
+        assertEquals(formatTicks(6_000_000_000L), positionText(600_000, 0))
+        assertEquals("${formatTicks(0)} / ${formatTicks(10_000L)}", positionText(-5, 1))
+    }
+
+    @Test
     fun `the next episode follows the current one`() {
         val episodes = listOf(Item(id = "a"), Item(id = "b"), Item(id = "c"))
         assertEquals("b", nextAfter(episodes, "a")?.id)

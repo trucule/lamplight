@@ -3,6 +3,7 @@ package com.etducky.lamplight
 import android.app.UiModeManager
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val isTv = isTelevision()
         if (!isTv) hideSystemBars()
-        val video = PlayerView(this)
+        val video = PlayerView(ContextThemeWrapper(this, R.style.PlayerControls))
         val front = ComposeView(this)
         val stage = VideoStage(video, front).also { this.stage = it }
         setContentView(FrameLayout(this).apply { addView(video); addView(front) })

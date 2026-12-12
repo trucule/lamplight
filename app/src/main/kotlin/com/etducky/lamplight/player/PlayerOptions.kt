@@ -30,14 +30,14 @@ import com.etducky.lamplight.ui.Ink
 import com.etducky.lamplight.ui.Mist
 import com.etducky.lamplight.ui.ToggleChip
 
-private const val PANEL_ALPHA = 0.94f
+private const val PANEL_ALPHA = 0.97f
 
 /**
  * Options shown over the video: the audio track, which version of the title, and limits on its
  * resolution and frame rate. Picking the option already in effect just closes the panel.
  */
 @Composable
-fun PlayerOptions(item: Item, choice: TrackChoice, frameRates: Boolean, onPick: (TrackChoice) -> Unit) {
+fun PlayerOptions(item: Item, choice: TrackChoice, clock: String, frameRates: Boolean, onPick: (TrackChoice) -> Unit) {
     val stage = LocalVideoStage.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -51,6 +51,7 @@ fun PlayerOptions(item: Item, choice: TrackChoice, frameRates: Boolean, onPick: 
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text("Options", style = MaterialTheme.typography.headlineSmall)
+            Text(clock, color = Mist)
             val audio = item.streamsOf(choice.version).filter { it.type == "Audio" }
             if (audio.size > 1) {
                 OptionColumn("Audio", audio.map { it.label to it.index }, choice.audioIndex) { onPick(choice.copy(audioIndex = it)) }

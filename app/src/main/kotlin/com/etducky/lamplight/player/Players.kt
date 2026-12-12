@@ -41,8 +41,13 @@ fun buildPlayer(context: Context, headers: Map<String, String>): ExoPlayer {
         .setTrackSelector(selector)
         .setMediaSourceFactory(sources)
         .setAudioAttributes(AudioAttributes.DEFAULT, true)
+        .setSeekBackIncrementMs(BUTTON_SEEK_MS)
+        .setSeekForwardIncrementMs(BUTTON_SEEK_MS)
         .build()
 }
+
+/** How far the rewind and fast-forward buttons move. The time bar moves in finer steps. */
+private const val BUTTON_SEEK_MS = 10_000L
 
 /** The stock Media3 view supplies the D-pad transport controls and the audio and subtitle menus. */
 @OptIn(UnstableApi::class)

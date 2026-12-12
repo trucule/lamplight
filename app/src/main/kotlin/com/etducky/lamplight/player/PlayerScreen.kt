@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +56,11 @@ import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.StreamPlan
 import com.etducky.lamplight.data.TICKS_PER_MS
 import com.etducky.lamplight.data.TrackChoice
+import com.etducky.lamplight.data.playbackClock
 import com.etducky.lamplight.data.playbackProblem
+import com.etducky.lamplight.data.positionText
+import com.etducky.lamplight.data.seekStepMs
+import com.etducky.lamplight.data.seekTarget
 import com.etducky.lamplight.data.streamsOf
 import com.etducky.lamplight.data.withDefaults
 import com.etducky.lamplight.data.title
@@ -72,8 +77,12 @@ import com.etducky.lamplight.ui.rememberLoad
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
 private const val POSITION_POLL_MS = 500L
+private const val SEEK_READOUT_MS = 1500L
 private const val COUNTDOWN_SECONDS = 10
 private const val ONE_SECOND_MS = 1000L
 private const val OPTIONS_HINT = "Audio track, resolution and frame rate: press Menu, or press Up once these controls have gone."
@@ -145,6 +154,8 @@ private fun Playback(
     var controlsShown by remember { mutableStateOf(false) }
     var decoder by remember { mutableStateOf("") }
     var optionsOpen by remember { mutableStateOf(false) }
+    var lastSeek by remember { mutableLongStateOf(0L) }
+    var seeking by remember { mutableStateOf(false) }
     val restartWith = { wanted: TrackChoice -> onChoice(wanted, player.currentPosition * TICKS_PER_MS) }
 
     DisposableEffect(player) {
@@ -162,7 +173,9 @@ private fun Playback(
         stage.keys = { event ->
             val opens = !optionsOpen && opensOptions(event, controlsShown)
             if (opens) optionsOpen = true
-            opens
+            val moved = !opens && !optionsOpen && seeks(event, controlsShown, player)
+            if (moved) lastSeek = event.eventTime
+            opens || moved
         }
         onDispose {
             stage.hide()
@@ -177,16 +190,25 @@ private fun Playback(
     LaunchedEffect(player) { app.reportPlaying(plan) { report(plan, player) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
+    // The position readout stays up for a moment after the last press of Left or Right.
+    LaunchedEffect(lastSeek) {
+        seeking = lastSeek != 0L
+        delay(SEEK_READOUT_MS)
+        seeking = false
+    }
+
     val position by positionOf(player)
+    val clock by clockOf(player)
     Box(Modifier.fillMaxSize()) {
         if (controlsShown) {
-            TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player))) { optionsOpen = true }
+            TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player)), clock) { optionsOpen = true }
         }
+        if (seeking && !controlsShown) SeekReadout(positionText(position, player.duration), clock)
         if (intro != null && position in intro) {
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { stage.focus() })
         }
         error?.let { Message(it) }
-        OptionsLayer(item, choice, optionsOpen, controlsShown, onClose = { optionsOpen = false }, onPick = restartWith)
+        OptionsLayer(item, choice, clock, optionsOpen, controlsShown, onClose = { optionsOpen = false }, onPick = restartWith)
     }
 }
 
@@ -198,6 +220,7 @@ private fun Playback(
 private fun OptionsLayer(
     item: Item,
     choice: TrackChoice,
+    clock: String,
     open: Boolean,
     controlsShown: Boolean,
     onClose: () -> Unit,
@@ -211,7 +234,7 @@ private fun OptionsLayer(
     BackHandler(enabled = controlsShown && !open) { stage.hideControls() }
     BackHandler(enabled = open, onBack = close)
     if (open) {
-        PlayerOptions(item, choice, app().api.limitsFrameRate) { wanted ->
+        PlayerOptions(item, choice, clock, app().api.limitsFrameRate) { wanted ->
             if (wanted == choice) close() else onPick(wanted)
         }
     }
@@ -237,6 +260,27 @@ private fun LamplightApp.reportEnd(plan: StreamPlan, report: PlaybackReport) {
 }
 
 /** Menu opens the options at any time. Up opens them while the player's own controls are out of the way. */
+private val BACKWARD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND)
+private val FORWARD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+
+/**
+ * Left and Right move through the title while nothing is drawn over the picture. One press is ten
+ * seconds, and holding the button moves faster. With the controls up, the same buttons move
+ * between the controls instead. True means the button was used.
+ */
+private fun seeks(event: KeyEvent, controlsShown: Boolean, player: Player): Boolean {
+    val direction = when (event.keyCode) {
+        in BACKWARD_KEYS -> -1
+        in FORWARD_KEYS -> 1
+        else -> return false
+    }
+    if (controlsShown || !player.isCurrentMediaItemSeekable) return false
+    if (event.action == KeyEvent.ACTION_DOWN) {
+        player.seekTo(seekTarget(player.currentPosition, player.duration, direction * seekStepMs(event.repeatCount)))
+    }
+    return true
+}
+
 private fun opensOptions(event: KeyEvent, controlsShown: Boolean): Boolean {
     val pressed = event.action == KeyEvent.ACTION_DOWN
     val up = event.keyCode == KeyEvent.KEYCODE_DPAD_UP && !controlsShown
@@ -279,7 +323,7 @@ private fun decoderListener(onDecoder: (String) -> Unit) = object : AnalyticsLis
 
 /** With the controls up, the top of the screen says what is playing and how. */
 @Composable
-private fun TitleOverlay(item: Item, summary: String, onOptions: () -> Unit) {
+private fun TitleOverlay(item: Item, summary: String, clock: String, onOptions: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().background(TOP_SCRIM).padding(horizontal = 48.dp, vertical = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -292,6 +336,29 @@ private fun TitleOverlay(item: Item, summary: String, onOptions: () -> Unit) {
         }
         // A remote opens the options with Menu or Up. A touch screen has neither, so it gets a button.
         if (!LocalIsTv.current) PillButton(onClick = onOptions) { Text("Options") }
+        Text(clock, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** Shown while moving through the title with the controls hidden: where you are, and the time. */
+@Composable
+private fun BoxScope.SeekReadout(position: String, clock: String) {
+    Column(
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)
+            .background(Ink.copy(alpha = 0.85f), RoundedCornerShape(12.dp)).padding(horizontal = 28.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(position, style = MaterialTheme.typography.headlineMedium)
+        Text(clock, color = Mist)
+    }
+}
+
+/** The time of day and when the title ends, kept current while the player is open. */
+@Composable
+private fun clockOf(player: Player): State<String> = produceState("", player) {
+    while (true) {
+        value = playbackClock(Instant.now(), player.currentPosition, player.duration, ZoneId.systemDefault(), Locale.getDefault())
+        delay(ONE_SECOND_MS)
     }
 }
 

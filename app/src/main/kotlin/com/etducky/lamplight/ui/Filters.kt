@@ -1,5 +1,6 @@
 package com.etducky.lamplight.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.tv.material3.Border
 import androidx.tv.material3.FilterChip
+import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.etducky.lamplight.data.ItemFilter
@@ -63,10 +66,35 @@ fun FilterBar(
     }
 }
 
+/**
+ * A chip under the remote is paper white with a lamp-yellow edge, or solid lamp yellow when it is
+ * also switched on. Both stand out over a film as well as over the app's dark screens.
+ */
+@Composable
+private fun chipColors() = FilterChipDefaults.colors(
+    containerColor = Slate,
+    contentColor = Paper,
+    focusedContainerColor = Paper,
+    focusedContentColor = Ink,
+    focusedSelectedContainerColor = Lamp,
+    focusedSelectedContentColor = Ink,
+)
+
+@Composable
+private fun chipBorder() = FilterChipDefaults.border(
+    focusedBorder = Border(BorderStroke(3.dp, Lamp)),
+    focusedSelectedBorder = Border(BorderStroke(3.dp, Paper)),
+)
+
+@Composable
+private fun chipScale() = FilterChipDefaults.scale(focusedScale = 1.12f)
+
 @Composable
 fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val click = rememberClick(onClick)
-    FilterChip(selected = selected, onClick = click, modifier = Modifier.tap(click)) { Text(label) }
+    FilterChip(selected = selected, onClick = click, modifier = Modifier.tap(click), colors = chipColors(), border = chipBorder(), scale = chipScale()) {
+        Text(label)
+    }
 }
 
 /**
@@ -83,7 +111,7 @@ fun <T> PickerChip(
 ) {
     var open by remember { mutableStateOf(false) }
     val click = rememberClick { open = true }
-    FilterChip(selected = current != null, onClick = click, modifier = Modifier.tap(click)) {
+    FilterChip(selected = current != null, onClick = click, modifier = Modifier.tap(click), colors = chipColors(), border = chipBorder(), scale = chipScale()) {
         Text("$label: ${current ?: defaultLabel}")
     }
     if (open) {

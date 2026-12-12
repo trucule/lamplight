@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Laid over the app's theme for the video view only. The stock controls and their pop-up
+         lists take their focus highlight from this attribute. -->
+    <style name="PlayerControls" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:selectableItemBackground">@drawable/player_focus</item>
+    </style>
+</resources>
