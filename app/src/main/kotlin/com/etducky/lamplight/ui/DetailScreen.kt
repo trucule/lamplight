@@ -33,6 +33,7 @@ import com.etducky.lamplight.data.TrackChoice
 import com.etducky.lamplight.data.UserData
 import com.etducky.lamplight.data.episodeCode
 import com.etducky.lamplight.data.facts
+import com.etducky.lamplight.data.factsFor
 import com.etducky.lamplight.data.formatTicks
 import com.etducky.lamplight.data.ownSeriesId
 import com.etducky.lamplight.data.resumeTicks
@@ -88,7 +89,7 @@ private fun VideoSummary(
     ) {
         Text(item.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (item.title != item.name) Text(item.name, style = MaterialTheme.typography.titleLarge)
-        Text(item.facts, color = Mist, style = MaterialTheme.typography.bodyMedium)
+        Text(item.factsFor(choice.version), color = Mist, style = MaterialTheme.typography.bodyMedium)
         Text(item.overview.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
         PlayButtons(item, choice, open)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

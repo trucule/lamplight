@@ -42,7 +42,8 @@ import com.etducky.lamplight.data.matching
 import com.etducky.lamplight.data.moveMenuEntry
 import com.etducky.lamplight.BuildConfig
 import com.etducky.lamplight.data.Item
-import com.etducky.lamplight.data.facts
+import com.etducky.lamplight.data.factsFor
+import com.etducky.lamplight.data.oneCardPerTitle
 import com.etducky.lamplight.data.title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -75,7 +76,7 @@ private suspend fun loadHome(app: LamplightApp): HomeData = coroutineScope {
     val libraries = async { api.views() }
     val shelves = async { optional { api.recommendations() } }
     val trending = async { optional { trendingOnServer(app.seerr) } }
-    HomeData(resume.await(), nextUp.await(), latest.await(), libraries.await(), shelves.await(), trending.await())
+    HomeData(oneCardPerTitle(resume.await()), oneCardPerTitle(nextUp.await()), latest.await(), libraries.await(), shelves.await(), trending.await())
 }
 
 /** What is popular right now, narrowed to what is already in the library. Empty until Discover is connected. */
@@ -248,7 +249,7 @@ private fun Hero(item: Item?, modifier: Modifier) {
     ) {
         if (item != null) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.displaySmall)
-            Text(item.facts, color = Mist, style = MaterialTheme.typography.bodyMedium)
+            Text(item.factsFor(""), color = Mist, style = MaterialTheme.typography.bodyMedium)
             Text(
                 text = item.overview.orEmpty(),
                 maxLines = 2,

@@ -39,6 +39,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.etducky.lamplight.LamplightApp
 import com.etducky.lamplight.data.Item
+import com.etducky.lamplight.data.cardDetail
 import com.etducky.lamplight.data.MediaServer
 import com.etducky.lamplight.data.progress
 import com.etducky.lamplight.data.timeLeft
@@ -174,7 +175,7 @@ fun WideCard(
     item: Item,
     focusKey: String,
     caption: String = item.title,
-    detail: String = listOfNotNull(item.name.takeIf { it != caption }, item.timeLeft.ifEmpty { null }).joinToString("     "),
+    detail: String = item.cardDetail(caption),
     onFocused: (Item) -> Unit = {},
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,

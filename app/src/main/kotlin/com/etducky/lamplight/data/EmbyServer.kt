@@ -100,6 +100,8 @@ class EmbyServer(private val session: Session, private val kind: ServerKind) : M
         parameter("MediaTypes", "Video")
         parameter("Recursive", true)
         parameter("Limit", ROW_LIMIT)
+        // The versions come along so that a card can say which picture quality it resumes.
+        url.parameters["Fields"] = "Overview,MediaSources,MediaStreams"
     }.items
 
     override suspend fun nextUp(): List<Item> = page("/Shows/NextUp") { parameter("Limit", ROW_LIMIT) }.items

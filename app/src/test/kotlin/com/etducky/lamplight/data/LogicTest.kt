@@ -197,6 +197,32 @@ class LogicTest {
     }
 
     @Test
+    fun `a title held twice gets one card and says which quality it is`() {
+        fun version(id: String, width: Int) = Item(
+            id = id, name = "Dune", type = "Movie", productionYear = 2021, runTimeTicks = 36_000_000_000L,
+            mediaSources = listOf(MediaSource(id, mediaStreams = listOf(MediaStream(type = "Audio"), MediaStream(type = "Video", width = width)))),
+        )
+        val uhd = version("a", 3840)
+        val hd = version("b", 1920)
+        val other = Item(id = "c", name = "Dune", type = "Movie", productionYear = 1984)
+        val series = Item(id = "d", name = "Dune", type = "Series", productionYear = 2021)
+        val first = Item(id = "e1", name = "Pilot", type = "Episode", seriesId = "s", parentIndexNumber = 1, indexNumber = 1)
+        val kept = oneCardPerTitle(listOf(uhd, hd, other, series, first, first.copy(id = "e2", indexNumber = 2), first.copy(id = "e3", parentIndexNumber = 2), first.copy(id = "e4", seriesId = "t"), first.copy(id = "e5"), uhd.copy(id = "f", name = "DUNE!")))
+        assertEquals(listOf("a", "c", "d", "e1", "e2", "e3", "e4"), kept.map { it.id })
+        assertEquals(listOf("4K", "1080p", null), listOf(uhd.qualityOf(""), hd.qualityOf(""), other.qualityOf("")))
+        val both = uhd.copy(mediaSources = uhd.mediaSources + hd.mediaSources)
+        assertEquals(listOf("4K", "1080p", "4K"), listOf(both.qualityOf("a"), both.qualityOf("b"), both.qualityOf("gone")))
+        assertEquals("2021     ${formatRuntime(36_000_000_000L)}     1080p", both.factsFor("b"))
+        assertEquals("1984", other.factsFor(""))
+        assertEquals("4K", Item(mediaStreams = listOf(MediaStream(type = "Video", width = 3840))).factsFor(""))
+        assertEquals("", Item().factsFor(""))
+        val started = hd.copy(userData = UserData(playbackPositionTicks = 18_000_000_000L))
+        assertEquals("1080p     ${formatRuntime(18_000_000_000L)} left", started.cardDetail("Dune"))
+        assertEquals("Dune     1080p     ${formatRuntime(18_000_000_000L)} left", started.cardDetail("Dune (2021)"))
+        assertEquals("", Item(name = "x").cardDetail("x"))
+    }
+
+    @Test
     fun `the next episode follows the current one`() {
         val episodes = listOf(Item(id = "a"), Item(id = "b"), Item(id = "c"))
         assertEquals("b", nextAfter(episodes, "a")?.id)

@@ -47,6 +47,24 @@ private fun indexIn(streams: List<MediaStream>, type: String, languageName: Stri
 /** "en-US" and "ENG" both count as English. */
 private fun codeOf(stream: MediaStream): String = stream.language.orEmpty().lowercase().substringBefore('-')
 
+/** The picture quality of the chosen version, such as "4K". Null when the server did not say. */
+fun Item.qualityOf(version: String): String? = qualityName(streamsOf(version).firstOrNull { it.type == "Video" }?.width ?: 0)
+
+/** Year, rating and length, then the picture quality of the chosen version when it is known. */
+fun Item.factsFor(version: String): String = listOfNotNull(facts.ifEmpty { null }, qualityOf(version)).joinToString("     ")
+
+/** The second line of a landscape card: the item's own name when the first line is something else, its quality, and the time left. */
+fun Item.cardDetail(caption: String): String =
+    listOfNotNull(name.takeIf { it != caption }, qualityOf(""), timeLeft.ifEmpty { null }).joinToString("     ")
+
+/**
+ * One card per title. A server that holds a film in two versions lists it twice once either has
+ * been started. The first is kept, which is the one played most recently. Episodes are told apart
+ * by their series and numbers.
+ */
+fun oneCardPerTitle(items: List<Item>): List<Item> =
+    items.distinctBy { listOf(it.type, titleKey(it.name), it.productionYear, it.seriesId, it.parentIndexNumber, it.indexNumber) }
+
 /** The streams of the chosen version, or of the item itself when it has only one. */
 fun Item.streamsOf(version: String): List<MediaStream> {
     val source = mediaSources.firstOrNull { it.id == version } ?: mediaSources.firstOrNull()
