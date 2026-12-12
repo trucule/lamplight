@@ -155,7 +155,6 @@ private fun Playback(
     var decoder by remember { mutableStateOf("") }
     var optionsOpen by remember { mutableStateOf(false) }
     var lastSeek by remember { mutableLongStateOf(0L) }
-    var seeking by remember { mutableStateOf(false) }
     val restartWith = { wanted: TrackChoice -> onChoice(wanted, player.currentPosition * TICKS_PER_MS) }
 
     DisposableEffect(player) {
@@ -171,11 +170,7 @@ private fun Playback(
         player.addAnalyticsListener(decoderWatch)
         stage.show(player) { shown -> controlsShown = shown }
         stage.keys = { event ->
-            val opens = !optionsOpen && opensOptions(event, controlsShown)
-            if (opens) optionsOpen = true
-            val moved = !opens && !optionsOpen && seeks(event, controlsShown, player)
-            if (moved) lastSeek = event.eventTime
-            opens || moved
+            playerKey(event, optionsOpen, controlsShown, player, onOptions = { optionsOpen = true }, onSeek = { lastSeek = it })
         }
         onDispose {
             stage.hide()
@@ -190,20 +185,13 @@ private fun Playback(
     LaunchedEffect(player) { app.reportPlaying(plan) { report(plan, player) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
-    // The position readout stays up for a moment after the last press of Left or Right.
-    LaunchedEffect(lastSeek) {
-        seeking = lastSeek != 0L
-        delay(SEEK_READOUT_MS)
-        seeking = false
-    }
-
     val position by positionOf(player)
     val clock by clockOf(player)
     Box(Modifier.fillMaxSize()) {
         if (controlsShown) {
             TitleOverlay(item, streamSummary(plan, player.videoFormat, decoder, framesShown(player)), clock) { optionsOpen = true }
         }
-        if (seeking && !controlsShown) SeekReadout(positionText(position, player.duration), clock)
+        SeekLayer(lastSeek, controlsShown, positionText(position, player.duration), clock)
         if (intro != null && position in intro) {
             SkipIntroButton(onSkip = { player.seekTo(intro.last) }, onGone = { stage.focus() })
         }
@@ -260,6 +248,28 @@ private fun LamplightApp.reportEnd(plan: StreamPlan, report: PlaybackReport) {
 }
 
 /** Menu opens the options at any time. Up opens them while the player's own controls are out of the way. */
+/**
+ * What a remote button does while a video is up, before the stock controls get it: open the
+ * options, or move through the title. True means the button was used here.
+ */
+private fun playerKey(
+    event: KeyEvent,
+    optionsOpen: Boolean,
+    controlsShown: Boolean,
+    player: Player,
+    onOptions: () -> Unit,
+    onSeek: (Long) -> Unit,
+): Boolean {
+    if (optionsOpen) return false
+    if (opensOptions(event, controlsShown)) {
+        onOptions()
+        return true
+    }
+    val moved = seeks(event, controlsShown, player)
+    if (moved) onSeek(event.eventTime)
+    return moved
+}
+
 private val BACKWARD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND)
 private val FORWARD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
 
@@ -338,6 +348,18 @@ private fun TitleOverlay(item: Item, summary: String, clock: String, onOptions: 
         if (!LocalIsTv.current) PillButton(onClick = onOptions) { Text("Options") }
         Text(clock, style = MaterialTheme.typography.titleLarge)
     }
+}
+
+/** Keeps the position readout up for a moment after the last press of Left or Right. */
+@Composable
+private fun BoxScope.SeekLayer(lastSeek: Long, controlsShown: Boolean, position: String, clock: String) {
+    var seeking by remember { mutableStateOf(false) }
+    LaunchedEffect(lastSeek) {
+        seeking = lastSeek != 0L
+        delay(SEEK_READOUT_MS)
+        seeking = false
+    }
+    if (seeking && !controlsShown) SeekReadout(position, clock)
 }
 
 /** Shown while moving through the title with the controls hidden: where you are, and the time. */
