@@ -1,9 +1,21 @@
 # Lamplight
 
-A small Android TV client for Emby, Jellyfin and Plex servers. One Kotlin app runs on Google TV and on Fire OS.
+A small Android TV client for Emby, Jellyfin and Plex servers. One Kotlin app runs on Google TV, on Fire OS, and by touch on tablets and phones.
 
 This is an independent project. It is not affiliated with or endorsed by Emby, Jellyfin or Plex.
 
+## Contents
+
+- [Two builds](#two-builds)
+- [Get the app](#get-the-app)
+- [Install on a TV](#install-on-a-tv)
+- [First run](#first-run)
+- [What it does](#what-it-does)
+- [Live TV playlists](#live-tv-playlists)
+- [This device: open at power-on, kiosk mode and Apps](#this-device-open-at-power-on-kiosk-mode-and-apps)
+- [Connecting a requests server](#connecting-a-requests-server)
+- [What differs by server](#what-differs-by-server)
+- [Working on the code](#working-on-the-code)
 
 ## Screenshots
 
@@ -21,37 +33,173 @@ This is an independent project. It is not affiliated with or endorsed by Emby, J
 
 The account and server names in these pictures are placeholders.
 
+## Two builds
+
+The same code produces two apps. Which one you get depends on where it was built.
+
+| | Lamplight | Lamplight With IPTV |
+|---|---|---|
+| Where it comes from | App stores | This repository: the Build workflow, or your own build |
+| Package name | `com.etducky.lamplight` | `com.etducky.lamplight.full` |
+| Emby, Jellyfin and Plex | Yes | Yes |
+| Live TV from the media server | Yes | Yes |
+| Live TV playlists (M3U and XMLTV) | No | Yes |
+| Open at power-on | No | Yes |
+| Kiosk mode | No | Yes, except on Fire TV |
+| Apps section | No | Yes |
+| Permissions | Network | Network, run at startup, display over other apps |
+
+The two install side by side, each with its own sign-ins and settings. A build from this repository cannot be submitted to a store in place of the store app, because its package name differs. [docs/store/README.md](docs/store/README.md) covers how store builds are made and checked.
+
+## Get the app
+
+**Download a build.** Every push to `main` runs the Build workflow. Open the [Actions tab](../../actions/workflows/build.yml), pick the latest successful run, and download the `lamplight-github-playlists` artifact. Unzip it to get `lamplight-github-playlists.apk`. GitHub asks you to be signed in to download artifacts.
+
+**Or build it yourself.**
+
+1. Install Android Studio and open this folder.
+2. Let Gradle sync. Accept any SDK downloads it asks for.
+3. Run `./gradlew assembleRelease`.
+
+The APK is written to `app/build/outputs/apk/release/app-release.apk`. It is the same app as the downloaded one. Both are signed with the test key in this repository, which is public, so each build installs over the last.
+
+## Install on a TV
+
+1. Turn on developer options.
+   - Fire TV: Settings > My Fire TV > About, then press select on the device name 7 times.
+   - Google TV: Settings > System > About, then press select on the build number 7 times.
+2. Turn on ADB debugging in developer options. On newer Google TV devices this is Wireless debugging, which shows its own address and port.
+3. From a computer on the same network:
+
+```
+adb connect <tv-ip>:5555
+adb -s <tv-ip>:5555 install -r lamplight-github-playlists.apk
+```
+
+Use the port the TV shows if it is not 5555. `install -r` updates the app in place and keeps sign-ins, playlists and favorites.
+
+## First run
+
+- **With a media server:** choose Emby, Jellyfin or Plex on the sign-in screen. Emby and Jellyfin take a server address, username and password. Plex shows a code to enter at plex.tv/link.
+- **With playlists only:** press "Live TV playlists" on the sign-in screen and add one. The app then opens straight into Live TV. See [Live TV playlists](#live-tv-playlists).
+
+An address with no port, or with port 443, is treated as https.
+
 ## What it does
 
-- Choose Emby, Jellyfin or Plex on the sign-in screen. Emby and Jellyfin sign in with a server address, username and password. Plex signs in with a code you enter at plex.tv/link, then lists every server the account can use, its own and those friends share with it.
-- Add as many servers as you like from Profiles. Each sign-in is saved with its server, so switching profile is also how you switch server.
-- The buttons along the top of Home can be rearranged. Hold Select on one to pick it up, move it with Left and Right, and press Select to put it down.
-- An address with no port, or with port 443, is treated as https.
-- Profiles: every sign-in is saved with its server, and you switch between them without signing in again. Profiles can be on different servers and different kinds of server. Tokens are saved and passwords are not.
-- Home screen with Continue watching, Next up, Recently added and Libraries.
-- Poster cards show a check mark when watched and a bar for partly watched items.
-- One browse screen for every library and for server-wide search, with a search box and a row of filter chips: type, unwatched, favorites, genre, decade and sort.
-- Voice search through a microphone button beside each search box. Devices with the Android speech recognizer (Google TV, phones, tablets) listen directly. Fire OS does not offer voice input to apps, so there the button shows a QR code and address for a page to open on a phone on the same Wi-Fi. What is typed or spoken on the phone becomes the search. The page is served only while that panel is open, takes search text only, and its address carries a fresh random code each time.
-- Picture options during playback: resolution, frame rate and version. Press Menu, or press Up while the player's controls are hidden. The server converts the stream to fit.
-- Default audio and subtitle languages, set on the Profiles screen, replace the track a file or server marks as default. The audio track can also be changed during playback from the same options panel.
-- Tablets and phones: the same screens work by touch, in landscape. Screens shorter than a television picture are drawn smaller so whole layouts fit. This part is new and less tested than the television side.
-- Live TV is one menu entry, whether the channels come from the media server, from playlists or both.
-- Live TV playlists (builds from this repository only, not the app store versions): add the address of an M3U playlist, and of an XMLTV guide if there is one. Channels can be filtered by the playlist's groups. Playlists work with no media server at all, or beside any of them. Lamplight supplies no channels.
-- Back closes the player's controls or options first, and leaves the video only from a bare picture.
-- Grids load more as you scroll and keep their place when you come back from a detail page.
-- Detail pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.
-- Series pages with seasons and episodes. When an episode ends, the next one starts after a 10 second countdown.
-- A version picker when the server holds a title more than once, for example in 4K and in 1080p.
-- Suggestions drawn only from your library: rows on Home based on what you watched, and "More like this" on each title's page.
-- Discover: connect a Seerr requests server to see what is popular, watch what is already on your server, and request the rest. Filter chips narrow it to movies or series, to what is on your server, to a genre, or to a streaming service. Requested titles appear in the rest of the app only once they have arrived.
-- Skip intro button while the intro plays, on servers that have intro markers.
-- Live TV: recordings, and a guide with one row per channel covering the next three hours.
-- Music: album grids with the same search and filters, album pages, and album playback that carries on while you browse, with a mini player along the bottom.
-- Playback of the original file when the device can decode it, and server HLS transcoding when it cannot.
-- Audio passthrough for Dolby and DTS when the TV or receiver reports support.
-- Progress reporting, so resume and watched state stay in sync with other Emby clients.
+**Servers and profiles**
 
-Not included: scheduling recordings, scrolling the guide past three hours, browsing music by artist or playlist, music that keeps playing after you leave the app, photos, Plex live TV, Plex Home user switching, and Emby Connect sign-in.
+- Add as many servers as you like from Profiles. Every sign-in is saved with its server, and you switch between them without signing in again. Profiles can be on different servers and different kinds of server. Tokens are saved and passwords are not.
+- Plex lists every server the account can use, its own and those friends share with it.
+
+**Browsing**
+
+- Home screen with Continue watching, Next up, Recently added and Libraries.
+- The buttons along the top of Home can be rearranged. Hold Select on one to pick it up, move it with Left and Right, and press Select to put it down.
+- One browse screen for every library and for server-wide search, with a search box and a row of filter chips: type, unwatched, favorites, genre, decade and sort.
+- Poster cards show a check mark when watched and a bar for partly watched items.
+- Grids load more as you scroll and keep their place when you come back from a detail page.
+- Suggestions drawn only from your library: rows on Home based on what you watched, and "More like this" on each title's page.
+
+**Title pages**
+
+- Movie and episode pages with resume, start over, watched, favorite, and audio and subtitle pickers. The picks apply to direct streams and to server transcodes.
+- An episode's page has "Go to series", and its "More like this" row shows titles like its series.
+- Series pages with seasons and episodes, and a "More like this" row below the episodes. In the episode row, Select plays and holding Select opens the episode's page.
+- A version picker when the server holds a title more than once, for example in 4K and in 1080p.
+
+**Playback**
+
+- Playback of the original file when the device can decode it, and server HLS transcoding when it cannot.
+- Options during playback: resolution, frame rate, version, audio track and subtitles. Press Menu, or press Up while the player's controls are hidden. On a touch screen there is an Options button.
+- Default audio and subtitle languages, set on the Profiles screen, replace the track a file or server marks as default.
+- Back closes the player's controls or options first, and leaves the video only from a bare picture.
+- When an episode ends, the next one starts after a 10 second countdown.
+- Skip intro button while the intro plays, on servers that have intro markers.
+- Audio passthrough for Dolby and DTS when the TV or receiver reports support.
+- Progress reporting, so resume and watched state stay in sync with other clients.
+- A stream that fails says what the server answered, such as error 404.
+
+**Search by voice**
+
+- A microphone button sits beside each search box. Devices with the Android speech recognizer (Google TV, phones, tablets) listen directly.
+- Fire OS does not offer voice input to apps. There the button shows a QR code and address for a page to open on a phone on the same Wi-Fi. What is typed or spoken on the phone becomes the search. The page is served only while that panel is open, takes search text only, and its address carries a fresh random code each time.
+
+**Live TV**
+
+- Live TV is one menu entry, whether the channels come from the media server, from playlists or both.
+- A guide with one row per channel covering the next three hours, and the server's recordings.
+- Search channels by name, filter by group, and star channels as favorites. "Favorites only" and the chosen group are remembered.
+
+**Music**
+
+- Album grids with the same search and filters, album pages, and album playback that carries on while you browse, with a mini player along the bottom.
+
+**Discover**
+
+- Connect a Seerr requests server to see what is popular, watch what is already on your server, and request the rest. Filter chips narrow it to movies or series, to what is on your server, to a genre, or to a streaming service. Requested titles appear in the rest of the app only once they have arrived.
+
+**Tablets and phones**
+
+- The same screens work by touch, in landscape. Screens shorter than a television picture are drawn smaller so whole layouts fit. This part is newer and less tested than the television side.
+
+**Not included:** scheduling recordings, scrolling the guide past three hours, browsing music by artist or playlist, music that keeps playing after you leave the app, photos, Plex live TV, Plex Home user switching, and Emby Connect sign-in.
+
+## Live TV playlists
+
+Lamplight With IPTV only. Lamplight supplies no channels. You add the address of a playlist you are entitled to use.
+
+1. Open "Live TV playlists" from the sign-in screen or Profiles, or "Playlists" inside Live TV.
+2. Enter a name and the address of an M3U playlist. The app checks that the address loads channels before saving it.
+3. Optionally enter guide addresses (XMLTV, plain or `.gz`). Several addresses can be entered, separated by spaces or commas.
+
+How the guide is chosen:
+
+- Addresses you enter are used.
+- With none entered, the playlist's own guide list is used when it names three or fewer (the `x-tvg-url` or `url-tvg` value on its first line).
+- A playlist that names more than three gets no guide until you enter the ones you want. The app says so when you add it.
+- Programme titles appear only for channels whose `tvg-id` matches a channel id in the guide. The guide is read from an hour ago to twelve hours ahead.
+
+Other details:
+
+- Entries that no player can open are left out: web pages on video sites, addresses that are not http or https, and placeholders with no address.
+- Headers a channel asks for are sent: `#EXTVLCOPT:http-user-agent`, `#EXTVLCOPT:http-referrer`, and `|Name=value` after an address.
+- There is no edit button. To change a playlist, remove it and add it again. Favorites are kept, because they are stored by stream address.
+- Playlists and favorites belong to the device. They are not tied to a profile.
+
+## This device: open at power-on, kiosk mode and Apps
+
+Lamplight With IPTV only, on televisions. Everything here is off until you turn it on. The "This device" button is on the sign-in screen, the Profiles screen and the Live TV bar.
+
+**Open at power-on**
+
+1. Turn on "Open at power-on" under "This device".
+2. Run the command the screen shows, once, from a computer:
+
+```
+adb -s <tv-ip>:5555 shell appops set com.etducky.lamplight.full SYSTEM_ALERT_WINDOW allow
+```
+
+Android blocks apps from opening themselves until that permission is given, and televisions have no settings screen for it. Lamplight draws nothing over other apps. After a restart the device's own home screen shows first and Lamplight takes over once the device announces it has started. On a Fire TV with Fire OS 8 that took about 40 seconds. Waking from sleep is not a restart. The grant lasts until the app is uninstalled.
+
+**Kiosk mode**
+
+Kiosk mode makes Lamplight the home screen, so the Home button and power-on both land in it. It is not offered on Fire TV, which does not allow home screen replacements.
+
+1. Under "Apps", choose the other apps you still want to reach, and check that "Device settings" opens Settings.
+2. Turn on "Kiosk mode". The screen lists the home apps found on the device and the commands that switch them off.
+3. Run those commands from a computer. On a Chromecast with Google TV they are:
+
+```
+adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+```
+
+To undo it, run `adb shell pm enable <package>` for each and turn Kiosk mode off. Keep debugging turned on before you start. If it is off and something goes wrong, the way back is a factory reset.
+
+**Apps**
+
+The Apps section opens other apps on the device, which is how they stay within reach in kiosk mode. "Choose apps" lists every app that can be opened. Tick the ones to show. An app store in the list lets you install more.
 
 ## Connecting a requests server
 
@@ -87,90 +235,94 @@ Jellyfin support targets 10.9 and later. Requests use the `Authorization: MediaB
 - A show opens on the season you are in, with a button for the next episode. In the episode row, select plays and holding select opens the episode's page.
 - Errors say what happened and offer Try again.
 
-## Build
+## Working on the code
 
-1. Install Android Studio and open this folder.
-2. Let Gradle sync. Accept any SDK downloads it asks for.
-3. Run `./gradlew assembleRelease`.
-
-The APK is written to `app/build/outputs/apk/release/app-release.apk`. It is signed with the test key in this repository, which is public. Store releases need a private key.
-
-## Install on a TV
-
-1. Turn on developer options.
-   - Fire TV: Settings > My Fire TV > About, then press select on the device name 7 times.
-   - Google TV: Settings > System > About, then press select on the build number 7 times.
-2. Turn on ADB debugging in developer options. Note the device IP address from the network settings.
-3. From the computer:
+**Checks**
 
 ```
-adb connect <tv-ip>:5555
-adb install -r app/build/outputs/apk/release/app-release.apk
-```
-
-A build from this repository is named "Lamplight With IPTV" and has the package name `com.etducky.lamplight.full`, so it installs beside the app store version and cannot be submitted to a store in its place.
-
-Repeat step 3 for each device. Run `adb disconnect` between devices, or pass `-s <tv-ip>:5555` to `adb install`.
-
-## Checks
-
-```
-./gradlew test      # unit tests for stream selection, filters and JSON mapping
-./gradlew detekt    # fails on any function with cyclomatic complexity of 10 or more
-./gradlew check     # both of the above plus Android lint
+./gradlew test           # unit tests
+./gradlew detekt         # fails on any function with cyclomatic complexity of 10 or more
+./gradlew check          # both of the above plus Android lint
 ./gradlew mutationTest   # changes the logic one piece at a time and checks that a test notices
 ```
 
 The complexity limit is set in `config/detekt.yml`.
 
-Mutation tests run on every push and the build fails below a score of 95 percent. They cover the
-logic in the `data` package. Three kinds of code are left out. Classes that only hold values are
-marked `@DoNotMutate`. Classes that talk to a network or to Android storage (the server clients,
-the session, the phone search link and the playlist loader) are excluded in `app/build.gradle.kts`.
-Null checks the compiler adds for Kotlin callers are compiled out of the mutation run. The mutants
-that still survive are checks the compiler generates inside coroutines and around JDK string calls,
-which no test can make fail.
+Mutation tests cover the logic in the `data` package, and the build fails below a score of 95 percent. Three kinds of code are left out. Classes that only hold values are marked `@DoNotMutate`. Classes that talk to a network or to Android storage (the server clients, the session, the phone search link and the playlist loader) are excluded in `app/build.gradle.kts`. Null checks the compiler adds for Kotlin callers are compiled out of the mutation run. The mutants that still survive are checks the compiler generates inside coroutines and around JDK string calls, which no test can make fail.
 
-## Layout
+**Workflows**
+
+| Workflow | Runs | Produces |
+|---|---|---|
+| Build (`build.yml`) | Every push | detekt, unit tests, and the `lamplight-github-playlists` artifact |
+| Mutation tests (`mutation.yml`) | Every push | The mutation score and report |
+| Store build (`store.yml`) | By hand | `lamplight-store.aab` and `lamplight-store.apk`, signed with the store key held in repository secrets |
+
+**How the two builds are made**
+
+`app/build.gradle.kts` decides from the environment. With no store key present it sets the `.full` package name, turns on `BuildConfig.IPTV` and `BuildConfig.KIOSK`, and merges `app/src/full/AndroidManifest.xml`, which holds the start-up receiver, the home-screen entry and the extra permissions. With the store key present none of that is included, and the store workflow fails if it finds any of it in the finished files.
+
+**Layout**
 
 ```
 app/src/main/kotlin/com/etducky/lamplight/
-  LamplightApp.kt          app-wide session and API objects
-  MainActivity.kt       hosts the Compose UI
+  LamplightApp.kt       app-wide session and API objects
+  MainActivity.kt       hosts the video surface and the Compose UI, routes remote keys
+  BootReceiver.kt       opens the app after start-up when that is turned on
+  DeviceModes.kt        the parts of power-on, kiosk mode and Apps that ask Android
   data/
-    Models.kt           Emby JSON shapes
-    Session.kt          saved server address and token
+    Models.kt           the shapes of the servers' answers
+    Session.kt          saved profiles, playlists, favorites and settings
     MediaServer.kt      what every kind of server must provide
     EmbyServer.kt       Emby and Jellyfin
-    PlexServer.kt       Plex
-    PlexModels.kt       the shape of Plex's answers
-    PlexMapping.kt      translation between Plex's shapes and the app's
+    PlexServer.kt  PlexModels.kt  PlexMapping.kt   Plex, and translation into the app's shapes
     Seerr.kt            the requests server behind the Discover section
-    DeviceProfile.kt    what the device tells the server it can play
-    Browse.kt           filter chips and their translation into query parameters
-    Guide.kt            lays programs out across the guide window
     Playback.kt         picks direct stream or transcode from the server's answer
+    DeviceProfile.kt    what the device tells the server it can play
+    Defaults.kt         default audio and subtitle languages
+    Browse.kt           filter chips and their translation into query parameters
+    Locate.kt           finds a requested title in the library
+    Guide.kt            lays programs out across the guide window
+    Iptv.kt  PlaylistFetch.kt   playlists and guides: reading, parsing and loading
+    Channels.kt         channel search, group filter and favorites
+    Apps.kt  DeviceModes.kt     the logic behind Apps, power-on and kiosk mode
+    PhoneLink.kt        the phone search page
+    Menu.kt  Errors.kt  DoNotMutate.kt
   player/
     DeviceCodecs.kt     reads decoder and passthrough support from the device
     Players.kt          shared player setup and progress reports
+    VideoStage.kt       the video surface under the interface
     PlayerScreen.kt     video, recordings and live channels, skip intro, next episode
-    MusicPlayer.kt      the app-wide music player
-    NowPlayingScreen.kt full-screen music view
+    PlayerOptions.kt    the options panel during playback
+    MusicPlayer.kt  NowPlayingScreen.kt   the app-wide music player and its full-screen view
   ui/
     Nav.kt              routes
     Theme.kt            colors, type, and the one button and one card style
+    Touch.kt            touch input and scaling for tablets and phones
     Focus.kt            remembers where the remote was on each screen
     Loading.kt          loading, cached redraw, errors with retry
     Components.kt       artwork, backdrop, poster and landscape cards, rows, grids
     Paging.kt           page-at-a-time loading and the grid cache
     Filters.kt          the chip row and its pickers
+    Voice.kt  PhoneSearch.kt  TextEntry.kt   voice button, phone search panel, text fields
     BrowseScreen.kt     search box, voice button, chips and grid
-    MiniPlayer.kt       music bar shown while browsing
+    LiveTvScreen.kt  PlaylistsScreen.kt     guide, channel filters, playlists
+    DeviceScreen.kt  AppsScreen.kt          power-on, kiosk mode and the Apps section
     DiscoverScreen.kt   popular titles, search, and the request page
-    LoginScreen.kt  ProfilesScreen.kt  HomeScreen.kt  DetailScreen.kt  LiveTvScreen.kt  AlbumScreen.kt
+    MiniPlayer.kt       music bar shown while browsing
+    LoginScreen.kt  ProfilesScreen.kt  HomeScreen.kt  DetailScreen.kt  AlbumScreen.kt
+app/src/full/AndroidManifest.xml   entries only builds outside the stores have
+docs/store/                        store listing text, graphics and release steps
+PRIVACY.md                         what the app stores and sends
 ```
 
 ## Known limits
 
-- An audio or subtitle pick is made on the detail page before playback. During a transcode it cannot be changed from inside the player.
 - Plain http is still accepted for servers addressed by another port, such as 8096.
+- The guide covers three hours and cannot be scrolled further.
+- A playlist cannot be edited in place.
+- Open at power-on and kiosk mode need commands run from a computer.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The bundled fonts are under the SIL Open Font License, in `FONT-LICENSE.txt`.
